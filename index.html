@@ -1,0 +1,3680 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Minimal 3D Walk – Low-Poly Boden, Charakter & Flughafen</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0b1220;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      touch-action: none;
+    }
+
+    body.pseudo-fullscreen {
+      position: fixed !important;
+      inset: 0 !important;
+      width: 100vw !important;
+      height: 100vh !important;
+      z-index: 9990 !important;
+    }
+
+    #gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* Vollbild-Button oben rechts neben Einstellungen */
+    .fullscreen-trigger-btn {
+      position: fixed;
+      top: 14px;
+      right: 148px;
+      z-index: 9995;
+      padding: 10px 13px;
+      border-radius: 12px;
+      background: rgba(15, 23, 42, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      color: #f8fafc;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.4);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      touch-action: manipulation;
+    }
+
+    /* Einstellungs-Button oben rechts & Einstellungsmenü */
+    .settings-trigger-btn {
+      position: fixed;
+      top: 14px;
+      right: 14px;
+      z-index: 25;
+      padding: 10px 15px;
+      border-radius: 12px;
+      background: rgba(15, 23, 42, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      color: #f8fafc;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.4);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      touch-action: manipulation;
+    }
+
+    .settings-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: rgba(2, 6, 23, 0.76);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .settings-modal-backdrop.open {
+      display: flex;
+    }
+
+    .settings-panel {
+      width: min(560px, 100%);
+      max-height: 86vh;
+      background: rgba(15, 23, 42, 0.96);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 18px;
+      color: #f1f5f9;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .settings-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .settings-header h2 {
+      font-size: 16px;
+      font-weight: 800;
+      color: #f8fafc;
+    }
+
+    .settings-close-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.08);
+      color: #f8fafc;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .settings-tabs {
+      display: flex;
+      gap: 6px;
+      padding: 10px 16px;
+      background: rgba(2, 6, 23, 0.45);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      overflow-x: auto;
+    }
+
+    .settings-tab {
+      padding: 8px 13px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: #94a3b8;
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .settings-tab.active {
+      background: rgba(37, 99, 235, 0.35);
+      border-color: rgba(96, 165, 250, 0.5);
+      color: #ffffff;
+    }
+
+    .settings-body {
+      padding: 18px 20px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .tab-pane {
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .tab-pane.active {
+      display: flex;
+    }
+
+    .setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 13px;
+    }
+
+    .setting-row label {
+      font-weight: 600;
+      color: #e2e8f0;
+    }
+
+    .setting-row small {
+      display: block;
+      font-size: 11px;
+      color: #94a3b8;
+      margin-top: 2px;
+    }
+
+    .setting-control {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .setting-select, .keybind-btn, .mini-btn {
+      padding: 7px 12px;
+      border-radius: 9px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(30, 41, 59, 0.9);
+      color: #f8fafc;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .keybind-btn.listening {
+      background: #2563eb;
+      border-color: #93c5fd;
+      animation: pulseKey 0.9s infinite alternate;
+    }
+
+    @keyframes pulseKey {
+      from { opacity: 0.78; }
+      to { opacity: 1; }
+    }
+
+    .info-card {
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: rgba(30, 41, 59, 0.65);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      font-size: 12.5px;
+      line-height: 1.55;
+      color: #cbd5e1;
+    }
+
+    .info-card strong {
+      color: #93c5fd;
+    }
+
+    /* Fadenkreuz in First-Person */
+    .fp-crosshair {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      width: 8px;
+      height: 8px;
+      margin-left: -4px;
+      margin-top: -4px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.65);
+      background: rgba(15, 23, 42, 0.35);
+      pointer-events: none;
+      z-index: 9;
+    }
+
+    /* iPad / Touch-Joystick unten links */
+    .touch-joystick-zone {
+      position: fixed;
+      left: 24px;
+      bottom: 24px;
+      width: 136px;
+      height: 136px;
+      border-radius: 50%;
+      z-index: 15;
+      background: rgba(15, 23, 42, 0.42);
+      border: 2px solid rgba(255, 255, 255, 0.22);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      touch-action: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .touch-joystick-knob {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 32% 32%, #93c5fd, #2563eb);
+      border: 2px solid rgba(255, 255, 255, 0.65);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+      transform: translate(0px, 0px);
+      pointer-events: none;
+    }
+
+    .sprint-ring-hint {
+      position: fixed;
+      left: 24px;
+      bottom: 168px;
+      z-index: 14;
+      font-size: 11px;
+      color: rgba(241, 245, 249, 0.78);
+      background: rgba(15, 23, 42, 0.55);
+      padding: 4px 9px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      pointer-events: none;
+    }
+
+    /* Flug- & Einstiegs-Steuerung für iPad / Touch & Tastatur */
+    .flight-controls {
+      position: fixed;
+      right: 22px;
+      bottom: 24px;
+      z-index: 16;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      align-items: flex-end;
+      pointer-events: auto;
+    }
+
+    .action-pill-btn {
+      padding: 12px 18px;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      background: linear-gradient(135deg, rgba(37, 99, 235, 0.88), rgba(29, 78, 216, 0.88));
+      color: #f8fafc;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .action-pill-btn.secondary {
+      background: rgba(15, 23, 42, 0.78);
+    }
+
+    .altitude-pad {
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .altitude-pad.visible {
+      display: flex;
+    }
+
+    .alt-btn {
+      width: 66px;
+      height: 54px;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      background: rgba(15, 23, 42, 0.75);
+      color: #f8fafc;
+      font-size: 13px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      touch-action: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="fpCrosshair" class="fp-crosshair"></div>
+  <button id="fullscreenBtn" class="fullscreen-trigger-btn" type="button">⛶ Vollbild</button>
+  <button id="openSettingsBtn" class="settings-trigger-btn" type="button">⚙️ Einstellungen</button>
+
+  <!-- Einstellungsmenü mit eigenem Info-Tab, Tastenbelegung & Welt-Optionen -->
+  <div id="settingsModal" class="settings-modal-backdrop" role="dialog" aria-modal="true">
+    <div class="settings-panel">
+      <div class="settings-header">
+        <h2>⚙️ Einstellungen & Steuerung</h2>
+        <button id="closeSettingsBtn" class="settings-close-btn" type="button">✕</button>
+      </div>
+      <div class="settings-tabs">
+        <button class="settings-tab active" data-tab="tabGeneral" type="button">🎮 Allgemein & Kamera</button>
+        <button class="settings-tab" data-tab="tabKeybinds" type="button">⌨️ Tastenbelegung</button>
+        <button class="settings-tab" data-tab="tabInfo" type="button">ℹ️ Info & Hilfe</button>
+      </div>
+      <div class="settings-body">
+        <!-- TAB 1: ALLGEMEIN & KAMERA -->
+        <div id="tabGeneral" class="tab-pane active">
+          <div class="setting-row">
+            <div>
+              <label for="optCameraMode">Kamera-Ansicht</label>
+              <small>First-Person (Ego & Cockpit) oder Third-Person</small>
+            </div>
+            <select id="optCameraMode" class="setting-select">
+              <option value="fp" selected>First-Person (Ego)</option>
+              <option value="tp">Third-Person</option>
+            </select>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <label for="optFov">Sichtfeld (FOV): <span id="valFov">68°</span></label>
+              <small>Weitwinkel für Cockpit und Insel-Erkundung</small>
+            </div>
+            <input id="optFov" type="range" min="50" max="95" value="68" />
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <label for="optSensitivity">Kamera-Empfindlichkeit: <span id="valSens">1.0x</span></label>
+              <small>Geschwindigkeit beim Umschauen per Touch oder Maus</small>
+            </div>
+            <input id="optSensitivity" type="range" min="4" max="22" value="10" />
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <label for="optTimePreset">Tageszeit & Zyklus</label>
+              <small>5-Minuten-Wechsel oder feste Tageszeit wählen</small>
+            </div>
+            <div class="setting-control">
+              <select id="optTimePreset" class="setting-select">
+                <option value="cycle" selected>5-Min Zyklus</option>
+                <option value="day">Tag (Mittag)</option>
+                <option value="sunset">Abendrot</option>
+                <option value="night">Nacht (Lichter)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <label for="optShowTouch">iPad / Touch-Joystick anzeigen</label>
+              <small>Joystick und Hinweis auf dem Bildschirm ein-/ausblenden</small>
+            </div>
+            <input id="optShowTouch" type="checkbox" checked />
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <label for="optShadows">Echtzeit-Schatten</label>
+              <small>Für ältere Geräte deaktivierbar</small>
+            </div>
+            <input id="optShadows" type="checkbox" checked />
+          </div>
+        </div>
+
+        <!-- TAB 2: TASTENBELEGUNG -->
+        <div id="tabKeybinds" class="tab-pane">
+          <div class="info-card">
+            Klicke auf eine Taste rechts und drücke danach eine beliebige Taste auf deiner Tastatur, um die Belegung zu ändern.
+          </div>
+          <div id="keybindList" style="display:flex; flex-direction:column; gap:8px;"></div>
+          <div style="display:flex; justify-content:flex-end; margin-top:4px;">
+            <button id="resetKeybindsBtn" class="mini-btn" type="button">↺ Standard-Tasten wiederherstellen</button>
+          </div>
+        </div>
+
+        <!-- TAB 3: INFO & HILFE -->
+        <div id="tabInfo" class="tab-pane">
+          <div class="info-card">
+            <strong>📱 iPad / Touch-Steuerung:</strong><br />
+            • <strong>Links unten (Joystick):</strong> Bewegen (ganz nach außen = Sprinten). Im Flugzeug: Vorne = Schub geben.<br />
+            • <strong>Rechts wischen:</strong> Kamera / Kopf frei drehen (First-Person & Cockpit).<br />
+            • <strong>Rechts tippen:</strong> Springen.<br />
+            • <strong>Buttons unten rechts:</strong> <em>✈️ Cockpit übernehmen</em> zum Fliegen sowie <em>▲ Hoch / ▼ Runter</em>.
+          </div>
+          <div class="info-card">
+            <strong>⌨️ PC / Tastatur-Steuerung (Standard):</strong><br />
+            • <strong>Bewegen / Schub & Lenken:</strong> W, A, S, D oder Pfeiltasten<br />
+            • <strong>Sprinten / Sinkflug:</strong> Shift (bzw. C zum Sinken)<br />
+            • <strong>Springen / Steigflug:</strong> Leertaste<br />
+            • <strong>Ins Cockpit setzen / Aussteigen:</strong> E (oder direkt über die Heckrampe ins Frachtflugzeug laufen!)
+          </div>
+          <div class="info-card">
+            <strong>🛫 Frachtflughafen & Inselwelt:</strong><br />
+            • Deine Insel ist jetzt von einem weiten Ozean umgeben.<br />
+            • Am vergrößerten Flughafen findest du die <strong>Frachtlandebahn</strong> und das begehbare <strong>Frachtflugzeug</strong> mit offener Heckrampe, Frachtkisten, Crew-Kabine und Cockpit.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="sprintHint" class="sprint-ring-hint">Joystick ganz nach außen = Sprinten</div>
+
+  <div id="joystickZone" class="touch-joystick-zone" aria-label="Bewegungs-Joystick">
+    <div id="joystickKnob" class="touch-joystick-knob"></div>
+  </div>
+
+  <div class="flight-controls">
+    <div id="altitudePad" class="altitude-pad">
+      <button id="btnPitchUp" class="alt-btn" type="button">▲ Hoch</button>
+      <button id="btnPitchDown" class="alt-btn" type="button">▼ Runter</button>
+    </div>
+    <button id="btnBoardPlane" class="action-pill-btn" type="button" style="display:none;">✈️ Cockpit übernehmen (E)</button>
+  </div>
+
+  <canvas id="gameCanvas"></canvas>
+
+  <script>
+    (function setupFullscreenBtn() {
+      const fsBtn = document.getElementById("fullscreenBtn");
+      if (!fsBtn) return;
+
+      let pseudoFullscreen = false;
+
+      const isRealFullscreen = () =>
+        !!(document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement);
+
+      const syncFsLabel = () => {
+        const active = isRealFullscreen() || pseudoFullscreen;
+        fsBtn.textContent = active ? "✕ Vollbild aus" : "⛶ Vollbild";
+      };
+
+      const togglePseudoFullscreen = (forceState) => {
+        pseudoFullscreen = typeof forceState === "boolean" ? forceState : !pseudoFullscreen;
+        document.body.classList.toggle("pseudo-fullscreen", pseudoFullscreen);
+        window.dispatchEvent(new Event("resize"));
+        syncFsLabel();
+      };
+
+      const handleFsToggle = async (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+
+        if (isRealFullscreen()) {
+          try {
+            if (document.exitFullscreen) await document.exitFullscreen();
+            else if (document.webkitExitFullscreen) await document.webkitExitFullscreen();
+            else if (document.msExitFullscreen) await document.msExitFullscreen();
+          } catch (_) {}
+          togglePseudoFullscreen(false);
+          return;
+        }
+
+        if (pseudoFullscreen) {
+          togglePseudoFullscreen(false);
+          return;
+        }
+
+        const el = document.documentElement;
+        const req = el.requestFullscreen || el.webkitRequestFullscreen || el.msRequestFullscreen;
+
+        if (!req) {
+          togglePseudoFullscreen(true);
+          return;
+        }
+
+        try {
+          const res = req.call(el);
+          if (res && typeof res.then === "function") {
+            await res;
+          }
+          setTimeout(() => {
+            if (!isRealFullscreen()) {
+              togglePseudoFullscreen(true);
+            } else {
+              syncFsLabel();
+            }
+          }, 120);
+        } catch (_) {
+          togglePseudoFullscreen(true);
+        }
+      };
+
+      fsBtn.addEventListener("click", handleFsToggle);
+      fsBtn.addEventListener("touchend", handleFsToggle, { passive: false });
+
+      document.addEventListener("fullscreenchange", syncFsLabel);
+      document.addEventListener("webkitfullscreenchange", syncFsLabel);
+      document.addEventListener("MSFullscreenChange", syncFsLabel);
+    })();
+
+    function showErrorBox(title, detail) {
+      let box = document.getElementById("errorOverlay");
+      if (!box) {
+        box = document.createElement("div");
+        box.id = "errorOverlay";
+        box.style.cssText = [
+          "position:fixed",
+          "inset:16px",
+          "z-index:9999",
+          "margin:auto",
+          "max-width:520px",
+          "max-height:240px",
+          "padding:18px 20px",
+          "border-radius:14px",
+          "background:rgba(15,23,42,0.95)",
+          "border:1px solid rgba(248,113,113,0.65)",
+          "color:#f8fafc",
+          "font-family:Inter,system-ui,sans-serif",
+          "box-shadow:0 16px 40px rgba(0,0,0,0.6)",
+          "display:flex",
+          "flex-direction:column",
+          "gap:8px"
+        ].join(";");
+        document.body.appendChild(box);
+      }
+      box.innerHTML =
+        `<div style="font-weight:700;color:#fca5a5;">${title}</div>` +
+        `<div style="font-size:13px;color:#cbd5e1;line-height:1.45;">${detail}</div>`;
+    }
+
+    window.addEventListener("error", (ev) => {
+      showErrorBox("Fehler beim Laden der 3D-Szene", ev.message || "Unbekannter Skriptfehler");
+    });
+
+    window.addEventListener("unhandledrejection", (ev) => {
+      const msg = ev.reason && ev.reason.message ? ev.reason.message : String(ev.reason || "Unbekannter Fehler");
+      showErrorBox("3D-Initialisierung fehlgeschlagen", msg);
+    });
+
+    let sceneStarted = false;
+
+    function mulberry32(seed) {
+      let a = seed >>> 0;
+      return function () {
+        a |= 0;
+        a = (a + 0x6d2b79f5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function createExplorerCharacter(THREE) {
+      const root = new THREE.Group();
+
+      const matSkin = new THREE.MeshStandardMaterial({ color: 0xd8a478, roughness: 0.78, metalness: 0.04, flatShading: true });
+      const matBeard = new THREE.MeshStandardMaterial({ color: 0x9b724b, roughness: 0.85, metalness: 0.04, flatShading: true });
+      const matHair = new THREE.MeshStandardMaterial({ color: 0x563d28, roughness: 0.85, metalness: 0.05, flatShading: true });
+      const matHat = new THREE.MeshStandardMaterial({ color: 0xd9b578, roughness: 0.82, metalness: 0.05, flatShading: true });
+      const matHatBand = new THREE.MeshStandardMaterial({ color: 0xb89358, roughness: 0.85, metalness: 0.05, flatShading: true });
+      const matLens = new THREE.MeshStandardMaterial({ color: 0x3b82f6, roughness: 0.2, metalness: 0.35, flatShading: true });
+      const matFrame = new THREE.MeshStandardMaterial({ color: 0x2a2e37, roughness: 0.6, metalness: 0.2, flatShading: true });
+      const matEye = new THREE.MeshStandardMaterial({ color: 0x231f20, roughness: 0.7, metalness: 0.05, flatShading: true });
+      const matShirt = new THREE.MeshStandardMaterial({ color: 0xd8cfc0, roughness: 0.85, metalness: 0.03, flatShading: true });
+      const matVestOlive = new THREE.MeshStandardMaterial({ color: 0x6f7d43, roughness: 0.82, metalness: 0.05, flatShading: true });
+      const matVestDark = new THREE.MeshStandardMaterial({ color: 0x45494e, roughness: 0.8, metalness: 0.08, flatShading: true });
+      const matPants = new THREE.MeshStandardMaterial({ color: 0x6d4c33, roughness: 0.85, metalness: 0.04, flatShading: true });
+      const matPocket = new THREE.MeshStandardMaterial({ color: 0x5b3f29, roughness: 0.85, metalness: 0.04, flatShading: true });
+      const matGlove = new THREE.MeshStandardMaterial({ color: 0x3f4348, roughness: 0.8, metalness: 0.08, flatShading: true });
+      const matShoe = new THREE.MeshStandardMaterial({ color: 0x877b6e, roughness: 0.82, metalness: 0.05, flatShading: true });
+      const matSole = new THREE.MeshStandardMaterial({ color: 0xd4cbc0, roughness: 0.85, metalness: 0.03, flatShading: true });
+
+      const bodyPivot = new THREE.Group();
+      root.add(bodyPivot);
+
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.64, 0.32), matShirt);
+      torso.position.set(0, 1.06, 0);
+      torso.castShadow = true;
+      torso.receiveShadow = true;
+      bodyPivot.add(torso);
+
+      const vestMain = new THREE.Mesh(new THREE.BoxGeometry(0.57, 0.56, 0.35), matVestOlive);
+      vestMain.position.set(0, 1.1, 0);
+      vestMain.castShadow = true;
+      bodyPivot.add(vestMain);
+
+      const vestTrim = new THREE.Mesh(new THREE.BoxGeometry(0.59, 0.11, 0.37), matVestDark);
+      vestTrim.position.set(0, 0.84, 0);
+      vestTrim.castShadow = true;
+      bodyPivot.add(vestTrim);
+
+      const zipperPlacket = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.6, 0.375), matVestDark);
+      zipperPlacket.position.set(0, 1.08, 0.005);
+      bodyPivot.add(zipperPlacket);
+
+      const hood = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.34, 0.24), matVestDark);
+      hood.position.set(0, 1.28, -0.2);
+      hood.rotation.x = -0.25;
+      hood.castShadow = true;
+      bodyPivot.add(hood);
+
+      const headGroup = new THREE.Group();
+      headGroup.position.set(0, 1.42, 0.02);
+      bodyPivot.add(headGroup);
+
+      const headMesh = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.44, 0.4), matSkin);
+      headMesh.position.set(0, 0.22, 0);
+      headMesh.castShadow = true;
+      headMesh.receiveShadow = true;
+      headGroup.add(headMesh);
+
+      const beardBottom = new THREE.Mesh(new THREE.BoxGeometry(0.435, 0.13, 0.415), matBeard);
+      beardBottom.position.set(0, 0.065, 0.005);
+      beardBottom.castShadow = true;
+      headGroup.add(beardBottom);
+
+      const mustache = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.06, 0.04), matBeard);
+      mustache.position.set(0, 0.15, 0.205);
+      headGroup.add(mustache);
+
+      const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.065, 0.03), matEye);
+      eyeL.position.set(-0.1, 0.24, 0.202);
+      headGroup.add(eyeL);
+
+      const eyeR = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.065, 0.03), matEye);
+      eyeR.position.set(0.1, 0.24, 0.202);
+      headGroup.add(eyeR);
+
+      const hairBack = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.28, 0.16), matHair);
+      hairBack.position.set(0, 0.26, -0.15);
+      hairBack.castShadow = true;
+      headGroup.add(hairBack);
+
+      const hairFringe = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.1, 0.12), matHair);
+      hairFringe.position.set(0, 0.35, 0.16);
+      headGroup.add(hairFringe);
+
+      const hatBrim = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.48, 0.06, 8), matHat);
+      hatBrim.position.set(0, 0.42, 0);
+      hatBrim.castShadow = true;
+      headGroup.add(hatBrim);
+
+      const hatCrown = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.18, 8), matHat);
+      hatCrown.position.set(0, 0.52, 0);
+      hatCrown.castShadow = true;
+      headGroup.add(hatCrown);
+
+      const hatBand = new THREE.Mesh(new THREE.CylinderGeometry(0.285, 0.29, 0.05, 8), matHatBand);
+      hatBand.position.set(0, 0.455, 0);
+      headGroup.add(hatBand);
+
+      const glassesGroup = new THREE.Group();
+      glassesGroup.position.set(0, 0.49, 0.14);
+      glassesGroup.rotation.x = 0.28;
+      headGroup.add(glassesGroup);
+
+      const frameBar = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.09, 0.09), matFrame);
+      frameBar.castShadow = true;
+      glassesGroup.add(frameBar);
+
+      const lensL = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.065, 0.098), matLens);
+      lensL.position.set(-0.095, 0, 0.004);
+      glassesGroup.add(lensL);
+
+      const lensR = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.065, 0.098), matLens);
+      lensR.position.set(0.095, 0, 0.004);
+      glassesGroup.add(lensR);
+
+      function createArm(side) {
+        const armPivot = new THREE.Group();
+        armPivot.position.set(side * 0.35, 1.32, 0);
+
+        const sleeve = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.22, 0.2), matVestOlive);
+        sleeve.position.set(side * 0.02, -0.09, 0);
+        sleeve.castShadow = true;
+        armPivot.add(sleeve);
+
+        const forearm = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.28, 0.16), matSkin);
+        forearm.position.set(side * 0.03, -0.32, 0);
+        forearm.castShadow = true;
+        armPivot.add(forearm);
+
+        const glove = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.16, 0.18), matGlove);
+        glove.position.set(side * 0.03, -0.49, 0.01);
+        glove.castShadow = true;
+        armPivot.add(glove);
+
+        return armPivot;
+      }
+
+      const leftArm = createArm(-1);
+      const rightArm = createArm(1);
+      bodyPivot.add(leftArm);
+      bodyPivot.add(rightArm);
+
+      function createLeg(side) {
+        const legPivot = new THREE.Group();
+        legPivot.position.set(side * 0.15, 0.76, 0);
+
+        const thigh = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.36, 0.24), matPants);
+        thigh.position.set(0, -0.18, 0);
+        thigh.castShadow = true;
+        legPivot.add(thigh);
+
+        const cargoPocket = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.16, 0.16), matPocket);
+        cargoPocket.position.set(side * 0.12, -0.24, 0);
+        cargoPocket.castShadow = true;
+        legPivot.add(cargoPocket);
+
+        const shin = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.34, 0.22), matPants);
+        shin.position.set(0, -0.5, 0);
+        shin.castShadow = true;
+        legPivot.add(shin);
+
+        const sole = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.06, 0.32), matSole);
+        sole.position.set(0, -0.71, 0.04);
+        sole.castShadow = true;
+        legPivot.add(sole);
+
+        const shoeUpper = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.09, 0.28), matShoe);
+        shoeUpper.position.set(0, -0.64, 0.03);
+        shoeUpper.castShadow = true;
+        legPivot.add(shoeUpper);
+
+        return legPivot;
+      }
+
+      const leftLeg = createLeg(-1);
+      const rightLeg = createLeg(1);
+      bodyPivot.add(leftLeg);
+      bodyPivot.add(rightLeg);
+
+      return { root, bodyPivot, leftArm, rightArm, leftLeg, rightLeg };
+    }
+
+    const MAIN_H = 108, MAIN_SEED = 1.7;
+    function islandR(h, seed) {
+      return (t) => {
+        const c = Math.cos(t), s = Math.sin(t);
+        const sq = 1 / Math.pow(c * c * c * c + s * s * s * s, 0.25);
+        return h * sq * (1 + 0.04 * Math.sin(3 * t + seed) + 0.025 * Math.sin(5 * t + seed * 2.1) + 0.015 * Math.sin(9 * t + seed * 3.7));
+      };
+    }
+
+    function createRoundIsland(THREE, h, seed) {
+      const R = islandR(h, seed), rand = mulberry32(Math.floor(seed * 1000) + 7);
+      const S = 72, N = 18, rings = [];
+      for (let i = 0; i <= N; i++) { const f = i / N; rings.push([f, f <= 0.84 ? 0 : -1.25 * Math.pow((f - 0.84) / 0.16, 1.4)]); }
+      rings.push([0.985, -1.9], [0.93, -3.2], [0.78, -5.3], [0.55, -7.5], [0.25, -9]);
+      const pos = [];
+      for (let i = 0; i < rings.length; i++) for (let j = 0; j < S; j++) {
+        const t = j / S * Math.PI * 2, r = rings[i][0] * R(t);
+        let x = Math.cos(t) * r, z = Math.sin(t) * r, y = rings[i][1];
+        if (i > 0) { const jx = i < N ? 0.3 : i === N ? 0.2 : 0.6; x += (rand() - 0.5) * jx; z += (rand() - 0.5) * jx; y += (rand() - 0.5) * (i <= N ? 0.1 : 0.4); }
+        pos.push(x, y, z);
+      }
+      const idx = [];
+      for (let i = 0; i < rings.length - 1; i++) for (let j = 0; j < S; j++) {
+        const a = i * S + j, b = i * S + (j + 1) % S, c = (i + 1) * S + j, e = (i + 1) * S + (j + 1) % S;
+        idx.push(a, b, c, b, e, c);
+      }
+      const g0 = new THREE.BufferGeometry();
+      g0.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g0.setIndex(idx);
+      const ng = g0.toNonIndexed(); ng.computeVertexNormals();
+      const P = ng.attributes.position, col = new Float32Array(P.count * 3);
+      const pal = (a) => a.map((c) => new THREE.Color(c));
+      const greens = pal([0x4d8b31, 0x579937, 0x447d2b, 0x63a63e, 0x3f7527]), sands = pal([0xe6d49a, 0xd9c487, 0xeedfa8]), rocks = pal([0x7a5234, 0x6b4a32, 0x7b818a, 0x8a6240]), wet = new THREE.Color(0xb8a06a);
+      for (let i = 0; i < P.count; i += 3) {
+        let cx = 0, cy = 0, cz = 0;
+        for (let k = 0; k < 3; k++) { cx += P.getX(i + k); cy += P.getY(i + k); cz += P.getZ(i + k); }
+        cx /= 3; cy /= 3; cz /= 3;
+        const rf = Math.hypot(cx, cz) / R(Math.atan2(cz, cx));
+        const c = cy < -1.3 ? rocks[Math.floor(rand() * rocks.length)] : cy < -0.6 ? wet : (rf < 0.855 && cy > -0.12) ? greens[Math.floor(rand() * greens.length)] : sands[Math.floor(rand() * sands.length)];
+        const sh = 0.92 + rand() * 0.16;
+        for (let k = 0; k < 3; k++) { col[(i + k) * 3] = Math.min(1, c.r * sh); col[(i + k) * 3 + 1] = Math.min(1, c.g * sh); col[(i + k) * 3 + 2] = Math.min(1, c.b * sh); }
+      }
+      ng.setAttribute("color", new THREE.BufferAttribute(col, 3));
+      const mesh = new THREE.Mesh(ng, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0.02, flatShading: true, side: THREE.DoubleSide }));
+      mesh.receiveShadow = true; mesh.castShadow = true;
+      const fp = [], fi = [];
+      for (let j = 0; j < S; j++) { const t = j / S * Math.PI * 2, r = R(t); fp.push(Math.cos(t) * r * 0.925, -0.52, Math.sin(t) * r * 0.925, Math.cos(t) * r * 1.07, -0.52, Math.sin(t) * r * 1.07); }
+      for (let j = 0; j < S; j++) { const a = 2 * j, b = a + 1, c = 2 * ((j + 1) % S), e = c + 1; fi.push(a, c, b, c, e, b); }
+      const fg = new THREE.BufferGeometry(); fg.setAttribute("position", new THREE.Float32BufferAttribute(fp, 3)); fg.setIndex(fi);
+      const foam = new THREE.Mesh(fg, new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide }));
+      const grp = new THREE.Group(); grp.add(mesh); grp.add(foam); return grp;
+    }
+
+    function createLowPolyGround(THREE, worldSize, depth) {
+      const group = new THREE.Group();
+      const rand = mulberry32(14092026);
+      const half = worldSize * 0.5;
+      const topY = 0;
+      const mainR = islandR(MAIN_H, MAIN_SEED);
+
+      const topSegs = 44;
+      const topGeo = new THREE.PlaneGeometry(worldSize, worldSize, topSegs, topSegs);
+      topGeo.rotateX(-Math.PI / 2);
+
+      const posAttr = topGeo.attributes.position;
+      for (let i = 0; i < posAttr.count; i++) {
+        const vx = posAttr.getX(i);
+        const vz = posAttr.getZ(i);
+        const jitter = (rand() - 0.5) * 0.14;
+        posAttr.setY(i, topY + jitter);
+        if (Math.abs(vx) < half - 0.01 && Math.abs(vz) < half - 0.01) {
+          posAttr.setX(i, vx + (rand() - 0.5) * 0.35);
+          posAttr.setZ(i, vz + (rand() - 0.5) * 0.35);
+        }
+      }
+
+      const nonIndexedTop = topGeo.toNonIndexed();
+      nonIndexedTop.computeVertexNormals();
+      const nVerts = nonIndexedTop.attributes.position.count;
+      const colors = new Float32Array(nVerts * 3);
+      const greenPalette = [
+        new THREE.Color(0x4d8b31),
+        new THREE.Color(0x579937),
+        new THREE.Color(0x447d2b),
+        new THREE.Color(0x63a63e),
+        new THREE.Color(0x3f7527)
+      ];
+
+      for (let i = 0; i < nVerts; i += 3) {
+        const c = greenPalette[Math.floor(rand() * greenPalette.length)];
+        const shade = 0.92 + rand() * 0.16;
+        for (let k = 0; k < 3; k++) {
+          colors[(i + k) * 3] = Math.min(1, c.r * shade);
+          colors[(i + k) * 3 + 1] = Math.min(1, c.g * shade);
+          colors[(i + k) * 3 + 2] = Math.min(1, c.b * shade);
+        }
+      }
+      nonIndexedTop.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+
+      const topMat = new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        roughness: 0.88,
+        metalness: 0.03,
+        flatShading: true
+      });
+      const topMesh = new THREE.Mesh(nonIndexedTop, topMat);
+      topMesh.receiveShadow = true;
+      group.add(createRoundIsland(THREE, MAIN_H, MAIN_SEED));
+
+      const dirtGeo = new THREE.BoxGeometry(worldSize, depth, worldSize, 28, 8, 28);
+      const dPos = dirtGeo.attributes.position;
+      for (let i = 0; i < dPos.count; i++) {
+        const x = dPos.getX(i);
+        const y = dPos.getY(i);
+        const z = dPos.getZ(i);
+        const isTopFace = y > depth * 0.5 - 0.05;
+        const isBottomFace = y < -depth * 0.5 + 0.05;
+        if (!isTopFace && !isBottomFace) {
+          dPos.setX(i, x + (rand() - 0.5) * 0.45);
+          dPos.setY(i, y + (rand() - 0.5) * 0.45);
+          dPos.setZ(i, z + (rand() - 0.5) * 0.45);
+        }
+      }
+      const dirtFlat = dirtGeo.toNonIndexed();
+      dirtFlat.computeVertexNormals();
+      const dirtMat = new THREE.MeshStandardMaterial({
+        color: 0x7a5234,
+        roughness: 0.92,
+        metalness: 0.02,
+        flatShading: true
+      });
+      const dirtMesh = new THREE.Mesh(dirtFlat, dirtMat);
+      dirtMesh.position.set(0, -depth * 0.5 - 0.08, 0);
+      dirtMesh.castShadow = true;
+      dirtMesh.receiveShadow = true;
+
+      const stoneMat = new THREE.MeshStandardMaterial({
+        color: 0x7b818a,
+        roughness: 0.85,
+        metalness: 0.08,
+        flatShading: true
+      });
+      const stoneColliders = [];
+
+      for (let i = 0; i < 24; i++) {
+        let sx = (rand() - 0.5) * (worldSize - 10);
+        let sz = (rand() - 0.5) * (worldSize - 10);
+        if (Math.hypot(sx, sz) < 5.0) {
+          sx += sx >= 0 ? 6.5 : -6.5;
+        }
+        if (sx > -4 && sx < 44 && sz > -48 && sz < 8) {
+          sx -= 34;
+        }
+        if (Math.hypot(sx, sz) > 0.8 * mainR(Math.atan2(sz, sx))) continue;
+        if ((sx > -68 && sx < -32 && sz > -60 && sz < -10) || (sx > -58 && sx < -22 && sz > 3 && sz < 56)) continue;
+
+        const scale = 0.35 + rand() * 0.65;
+        const sGeo = new THREE.DodecahedronGeometry(scale, 0);
+        sGeo.scale(1.25, 0.68, 1.05);
+        const stone = new THREE.Mesh(sGeo, stoneMat);
+        stone.position.set(sx, topY + scale * 0.24, sz);
+        stone.rotation.set((rand() - 0.5) * 0.25, rand() * Math.PI * 2, (rand() - 0.5) * 0.25);
+        stone.castShadow = true;
+        stone.receiveShadow = true;
+        group.add(stone);
+
+        stoneColliders.push({
+          x: sx,
+          z: sz,
+          r: scale * 0.95
+        });
+      }
+
+      const bladeMat = new THREE.MeshStandardMaterial({
+        color: 0x5da13b,
+        roughness: 0.78,
+        metalness: 0.02,
+        flatShading: true,
+        side: THREE.DoubleSide
+      });
+      const grassTufts = [];
+
+      for (let i = 0; i < 110; i++) {
+        const gx = (rand() - 0.5) * (worldSize - 6);
+        const gz = (rand() - 0.5) * (worldSize - 6);
+        if (gx > -2 && gx < 42 && gz > -34 && gz < 4) continue;
+        if (gx > -58 && gx < 66 && gz > -56 && gz < -26) continue;
+        if (Math.hypot(gx, gz) > 0.84 * mainR(Math.atan2(gz, gx))) continue;
+
+        const tuftGroup = new THREE.Group();
+        tuftGroup.position.set(gx, topY, gz);
+        const tuftScale = 0.65 + rand() * 0.75;
+        tuftGroup.scale.setScalar(tuftScale);
+
+        const bladesCount = 4 + Math.floor(rand() * 3);
+        for (let b = 0; b < bladesCount; b++) {
+          const angle = (b / bladesCount) * Math.PI * 2 + (rand() - 0.5) * 0.4;
+          const h = 0.65 + rand() * 0.55;
+          const w = 0.14 + rand() * 0.06;
+          const bladeGeo = new THREE.ConeGeometry(w, h, 4);
+          bladeGeo.translate(0, h * 0.5, 0);
+          const blade = new THREE.Mesh(bladeGeo, bladeMat);
+          blade.position.set(Math.cos(angle) * 0.12, 0, Math.sin(angle) * 0.12);
+          blade.rotation.z = -Math.cos(angle) * (0.22 + rand() * 0.18);
+          blade.rotation.x = Math.sin(angle) * (0.22 + rand() * 0.18);
+          blade.castShadow = true;
+          blade.receiveShadow = true;
+          tuftGroup.add(blade);
+        }
+
+        group.add(tuftGroup);
+        grassTufts.push({
+          group: tuftGroup,
+          phase: rand() * Math.PI * 2,
+          amp: 0.03 + rand() * 0.035
+        });
+      }
+
+      return { group, grassTufts, stoneColliders };
+    }
+
+    function createSurroundingOcean(THREE, islandSize, waterLevel = -0.65) {
+      const oceanGroup = new THREE.Group();
+      const oceanSize = 950;
+      const segs = 64;
+      const geo = new THREE.PlaneGeometry(oceanSize, oceanSize, segs, segs);
+      geo.rotateX(-Math.PI / 2);
+
+      const waterMat = new THREE.MeshStandardMaterial({
+        color: 0x0ea5e9,
+        roughness: 0.25,
+        metalness: 0.35,
+        flatShading: true
+      });
+      const waterMesh = new THREE.Mesh(geo, waterMat);
+      waterMesh.position.y = waterLevel;
+      waterMesh.receiveShadow = true;
+      oceanGroup.add(waterMesh);
+
+      const half = islandSize * 0.5;
+      const foamMat = new THREE.MeshStandardMaterial({
+        color: 0xbae6fd,
+        roughness: 0.45,
+        metalness: 0.1,
+        transparent: true,
+        opacity: 0.72,
+        flatShading: true
+      });
+      const foamThickness = 2.6;
+      const northFoam = new THREE.Mesh(new THREE.BoxGeometry(islandSize + foamThickness * 2, 0.12, foamThickness), foamMat);
+      northFoam.position.set(0, waterLevel + 0.04, -half - foamThickness * 0.5);
+      oceanGroup.add(northFoam);
+
+      const southFoam = new THREE.Mesh(new THREE.BoxGeometry(islandSize + foamThickness * 2, 0.12, foamThickness), foamMat);
+      southFoam.position.set(0, waterLevel + 0.04, half + foamThickness * 0.5);
+      oceanGroup.add(southFoam);
+
+      const westFoam = new THREE.Mesh(new THREE.BoxGeometry(foamThickness, 0.12, islandSize), foamMat);
+      westFoam.position.set(-half - foamThickness * 0.5, waterLevel + 0.04, 0);
+      oceanGroup.add(westFoam);
+
+      const eastFoam = new THREE.Mesh(new THREE.BoxGeometry(foamThickness, 0.12, islandSize), foamMat);
+      eastFoam.position.set(half + foamThickness * 0.5, waterLevel + 0.04, 0);
+      oceanGroup.add(eastFoam);
+
+      return { group: oceanGroup, waterMesh, baseLevel: waterLevel };
+    }
+
+    function createLowPolyAirport(THREE, groundY = 0) {
+      const airport = new THREE.Group();
+      airport.position.set(18, groundY, -16);
+      airport.rotation.y = -0.32;
+
+      const flatMat = (color, roughness = 0.85, metalness = 0.05) =>
+        new THREE.MeshStandardMaterial({ color, roughness, metalness, flatShading: true });
+
+      const glassMat = new THREE.MeshStandardMaterial({
+        color: 0x3b6998,
+        roughness: 0.18,
+        metalness: 0.55,
+        transparent: true,
+        opacity: 0.72,
+        flatShading: true
+      });
+
+      const warmGlowMat = new THREE.MeshStandardMaterial({
+        color: 0xffcf75,
+        emissive: 0xffa73b,
+        emissiveIntensity: 0.65,
+        roughness: 0.5,
+        flatShading: true
+      });
+
+      const colliders = [];
+      const addBoxCollider = (localX, localZ, halfW, halfD) => {
+        const worldPt = new THREE.Vector3(localX, 0, localZ).applyAxisAngle(
+          new THREE.Vector3(0, 1, 0),
+          airport.rotation.y
+        );
+        worldPt.add(airport.position);
+        colliders.push({
+          type: "box",
+          cx: worldPt.x,
+          cz: worldPt.z,
+          halfW,
+          halfD,
+          rotY: airport.rotation.y
+        });
+      };
+
+      const addCircleCollider = (localX, localZ, radius) => {
+        const worldPt = new THREE.Vector3(localX, 0, localZ).applyAxisAngle(
+          new THREE.Vector3(0, 1, 0),
+          airport.rotation.y
+        );
+        worldPt.add(airport.position);
+        colliders.push({
+          type: "circle",
+          cx: worldPt.x,
+          cz: worldPt.z,
+          r: radius
+        });
+      };
+
+      const apron = new THREE.Mesh(new THREE.BoxGeometry(40, 0.16, 28), flatMat(0x5c626d, 0.9));
+      apron.position.set(2, 0.08, 2);
+      apron.receiveShadow = true;
+      airport.add(apron);
+
+      const sidewalk = new THREE.Mesh(new THREE.BoxGeometry(27, 0.2, 4.0), flatMat(0x9aa0a8, 0.85));
+      sidewalk.position.set(-2.5, 0.1, 7.6);
+      sidewalk.receiveShadow = true;
+      airport.add(sidewalk);
+
+      const stripeMat = flatMat(0xe5e7eb, 0.8);
+      for (let i = -4; i <= 4; i++) {
+        const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.18, 2.5), stripeMat);
+        stripe.position.set(-6.0 + i * 1.2, 0.09, 11.2);
+        stripe.receiveShadow = true;
+        airport.add(stripe);
+      }
+
+      const floorTopY = 0.22;
+      const termFloor = new THREE.Mesh(new THREE.BoxGeometry(25.0, floorTopY, 9.6), flatMat(0xb8bcc2, 0.75));
+      termFloor.position.set(-2.5, floorTopY * 0.5, 0.5);
+      termFloor.receiveShadow = true;
+      airport.add(termFloor);
+
+      const wallMat = flatMat(0x6b7280, 0.75, 0.15);
+      const trimMat = flatMat(0x4b5563, 0.7, 0.2);
+
+      const backWall = new THREE.Mesh(new THREE.BoxGeometry(25.0, 5.8, 0.45), wallMat);
+      backWall.position.set(-2.5, floorTopY + 2.9, -4.1);
+      backWall.castShadow = true;
+      backWall.receiveShadow = true;
+      airport.add(backWall);
+      addBoxCollider(-2.5, -4.1, 12.6, 0.35);
+
+      const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.45, 5.8, 9.6), wallMat);
+      leftWall.position.set(-14.8, floorTopY + 2.9, 0.5);
+      leftWall.castShadow = true;
+      airport.add(leftWall);
+      addBoxCollider(-14.8, 0.5, 0.35, 4.85);
+
+      const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.45, 5.8, 9.6), wallMat);
+      rightWall.position.set(9.8, floorTopY + 2.9, 0.5);
+      rightWall.castShadow = true;
+      airport.add(rightWall);
+      addBoxCollider(9.8, 0.5, 0.35, 4.85);
+
+      const frontLeftWall = new THREE.Mesh(new THREE.BoxGeometry(8.2, 5.4, 0.45), glassMat);
+      frontLeftWall.position.set(-10.7, floorTopY + 2.7, 5.1);
+      frontLeftWall.castShadow = true;
+      airport.add(frontLeftWall);
+      addBoxCollider(-10.7, 5.1, 4.15, 0.35);
+
+      const frontRightWall = new THREE.Mesh(new THREE.BoxGeometry(10.8, 5.4, 0.45), glassMat);
+      frontRightWall.position.set(4.4, floorTopY + 2.7, 5.1);
+      frontRightWall.castShadow = true;
+      airport.add(frontRightWall);
+      addBoxCollider(4.4, 5.1, 5.45, 0.35);
+
+      const lintel = new THREE.Mesh(new THREE.BoxGeometry(6.0, 1.3, 0.55), trimMat);
+      lintel.position.set(-3.8, floorTopY + 4.85, 5.1);
+      airport.add(lintel);
+
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(26.0, 0.5, 10.6), trimMat);
+      roof.position.set(-2.5, floorTopY + 5.9, 0.5);
+      roof.castShadow = true;
+      airport.add(roof);
+
+      const canopy = new THREE.Mesh(new THREE.BoxGeometry(8.2, 0.36, 4.0), flatMat(0x7c828d, 0.75));
+      canopy.position.set(-3.8, floorTopY + 3.2, 6.6);
+      canopy.castShadow = true;
+      airport.add(canopy);
+
+      const pillarPositions = [
+        [-7.5, 8.2],
+        [-0.1, 8.2],
+        [-7.5, 5.1],
+        [-0.1, 5.1]
+      ];
+      for (const [px, pz] of pillarPositions) {
+        const col = new THREE.Mesh(new THREE.BoxGeometry(0.46, 3.2, 0.46), trimMat);
+        col.position.set(px, floorTopY + 1.6, pz);
+        col.castShadow = true;
+        airport.add(col);
+        addCircleCollider(px, pz, 0.34);
+      }
+
+      const deskMesh = new THREE.Mesh(new THREE.BoxGeometry(6.5, 1.05, 1.2), flatMat(0x334155, 0.7));
+      deskMesh.position.set(3.2, floorTopY + 0.52, -1.8);
+      deskMesh.castShadow = true;
+      airport.add(deskMesh);
+      addBoxCollider(3.2, -1.8, 3.3, 0.65);
+
+      const warmStrip = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.55, 0.14), warmGlowMat);
+      warmStrip.position.set(3.2, floorTopY + 2.6, -3.75);
+      airport.add(warmStrip);
+
+      const signCanvas = document.createElement("canvas");
+      signCanvas.width = 512;
+      signCanvas.height = 128;
+      const sctx = signCanvas.getContext("2d");
+      sctx.fillStyle = "#374151";
+      sctx.fillRect(0, 0, 512, 128);
+      sctx.fillStyle = "#2563eb";
+      sctx.beginPath();
+      if (sctx.roundRect) {
+        sctx.roundRect(18, 18, 92, 92, 16);
+      } else {
+        sctx.rect(18, 18, 92, 92);
+      }
+      sctx.fill();
+      sctx.fillStyle = "#ffffff";
+      sctx.beginPath();
+      sctx.moveTo(34, 68);
+      sctx.lineTo(56, 62);
+      sctx.lineTo(74, 34);
+      sctx.lineTo(82, 34);
+      sctx.lineTo(72, 61);
+      sctx.lineTo(94, 59);
+      sctx.lineTo(100, 48);
+      sctx.lineTo(105, 48);
+      sctx.lineTo(101, 64);
+      sctx.lineTo(105, 80);
+      sctx.lineTo(100, 80);
+      sctx.lineTo(94, 69);
+      sctx.lineTo(72, 67);
+      sctx.lineTo(56, 86);
+      sctx.lineTo(48, 86);
+      sctx.lineTo(56, 70);
+      sctx.closePath();
+      sctx.fill();
+
+      sctx.fillStyle = "#f9fafb";
+      sctx.font = "800 54px Inter, sans-serif";
+      sctx.textBaseline = "middle";
+      sctx.fillText("AIRPORT", 132, 66);
+
+      const signTex = new THREE.CanvasTexture(signCanvas);
+      signTex.encoding = THREE.sRGBEncoding;
+      const signBoard = new THREE.Mesh(
+        new THREE.BoxGeometry(6.8, 1.65, 0.28),
+        new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.55, flatShading: true })
+      );
+      signBoard.position.set(-3.8, floorTopY + 5.8, 5.42);
+      signBoard.castShadow = true;
+      airport.add(signBoard);
+
+      const towerGroup = new THREE.Group();
+      towerGroup.position.set(13.2, 0, -3.5);
+      airport.add(towerGroup);
+
+      const towerShaft = new THREE.Mesh(new THREE.BoxGeometry(3.1, 10.6, 3.1), flatMat(0x9ca3af, 0.82));
+      towerShaft.position.set(0, 5.3, 0);
+      towerShaft.castShadow = true;
+      towerShaft.receiveShadow = true;
+      towerGroup.add(towerShaft);
+
+      const towerDeck = new THREE.Mesh(new THREE.CylinderGeometry(2.9, 1.9, 1.3, 8), trimMat);
+      towerDeck.position.set(0, 11.1, 0);
+      towerDeck.castShadow = true;
+      towerGroup.add(towerDeck);
+
+      const towerCabin = new THREE.Mesh(new THREE.CylinderGeometry(2.7, 2.7, 1.9, 8), glassMat);
+      towerCabin.position.set(0, 12.6, 0);
+      towerGroup.add(towerCabin);
+
+      const towerRoof = new THREE.Mesh(new THREE.CylinderGeometry(3.0, 2.9, 0.5, 8), trimMat);
+      towerRoof.position.set(0, 13.7, 0);
+      towerRoof.castShadow = true;
+      towerGroup.add(towerRoof);
+      addCircleCollider(13.2, -3.5, 2.05);
+
+      const bridge = new THREE.Mesh(new THREE.BoxGeometry(5.6, 1.35, 1.45), flatMat(0x9ca3af, 0.75));
+      bridge.position.set(12.2, 2.5, 3.2);
+      bridge.rotation.y = 0.22;
+      bridge.castShadow = true;
+      airport.add(bridge);
+
+      const planeGroup = new THREE.Group();
+      planeGroup.position.set(18.5, 2.35, 4.8);
+      planeGroup.rotation.y = -0.35;
+      airport.add(planeGroup);
+
+      const fuselageMat = flatMat(0xe5e7eb, 0.5, 0.25);
+      const tailMat = flatMat(0x2563eb, 0.6, 0.2);
+
+      const fuselage = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.15, 11.5, 10), fuselageMat);
+      fuselage.rotation.z = Math.PI / 2;
+      fuselage.castShadow = true;
+      planeGroup.add(fuselage);
+
+      const nose = new THREE.Mesh(new THREE.ConeGeometry(1.15, 2.4, 10), fuselageMat);
+      nose.rotation.z = -Math.PI / 2;
+      nose.position.set(6.9, 0, 0);
+      nose.castShadow = true;
+      planeGroup.add(nose);
+
+      const tailFin = new THREE.Mesh(new THREE.BoxGeometry(1.8, 2.6, 0.35), tailMat);
+      tailFin.position.set(-5.0, 1.4, 0);
+      tailFin.rotation.z = 0.25;
+      tailFin.castShadow = true;
+      planeGroup.add(tailFin);
+
+      const wing = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.22, 11.2), fuselageMat);
+      wing.position.set(0.4, -0.25, 0);
+      wing.castShadow = true;
+      planeGroup.add(wing);
+
+      addBoxCollider(18.5, 4.8, 6.2, 4.8);
+
+      const runwayGroup = new THREE.Group();
+      runwayGroup.position.set(-22, 0, -25);
+      airport.add(runwayGroup);
+
+      const runwayWidth = 136;
+      const runwayDepth = 15.0;
+      const runwayHeight = 0.16;
+
+      const runwayDeck = new THREE.Mesh(
+        new THREE.BoxGeometry(runwayWidth, runwayHeight, runwayDepth),
+        flatMat(0x3f444e, 0.92, 0.04)
+      );
+      runwayDeck.position.set(0, runwayHeight * 0.5, 0);
+      runwayDeck.receiveShadow = true;
+      runwayGroup.add(runwayDeck);
+
+      const cargoSignCanvas = document.createElement("canvas");
+      cargoSignCanvas.width = 640;
+      cargoSignCanvas.height = 128;
+      const cctx = cargoSignCanvas.getContext("2d");
+      cctx.fillStyle = "#1e293b";
+      cctx.fillRect(0, 0, 640, 128);
+      cctx.strokeStyle = "#f59e0b";
+      cctx.lineWidth = 8;
+      cctx.strokeRect(6, 6, 628, 116);
+      cctx.fillStyle = "#fbbf24";
+      cctx.font = "800 44px Inter, sans-serif";
+      cctx.textAlign = "center";
+      cctx.textBaseline = "middle";
+      cctx.fillText("📦 FRACHTLANDEBAHN", 320, 66);
+
+      const cargoSignTex = new THREE.CanvasTexture(cargoSignCanvas);
+      cargoSignTex.encoding = THREE.sRGBEncoding;
+      const cargoSignMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(6.8, 1.35, 0.25),
+        new THREE.MeshStandardMaterial({ map: cargoSignTex, roughness: 0.6, flatShading: true })
+      );
+      cargoSignMesh.position.set(-28, 1.45, runwayDepth * 0.5 + 1.6);
+      cargoSignMesh.castShadow = true;
+      runwayGroup.add(cargoSignMesh);
+
+      for (const px of [-30.6, -25.4]) {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.1, 0.22), trimMat);
+        post.position.set(px, 0.55, runwayDepth * 0.5 + 1.6);
+        runwayGroup.add(post);
+      }
+      addBoxCollider(-50, -16.0, 3.5, 0.35);
+
+      const lineMat = flatMat(0xf1f5f9, 0.78);
+      for (const sideZ of [-runwayDepth * 0.5 + 0.65, runwayDepth * 0.5 - 0.65]) {
+        const edgeLine = new THREE.Mesh(
+          new THREE.BoxGeometry(runwayWidth - 1.4, 0.03, 0.32),
+          lineMat
+        );
+        edgeLine.position.set(0, runwayHeight + 0.015, sideZ);
+        edgeLine.receiveShadow = true;
+        runwayGroup.add(edgeLine);
+      }
+
+      for (let dx = -runwayWidth * 0.5 + 3.5; dx <= runwayWidth * 0.5 - 3.5; dx += 4.8) {
+        const centerDash = new THREE.Mesh(
+          new THREE.BoxGeometry(2.5, 0.03, 0.38),
+          lineMat
+        );
+        centerDash.position.set(dx, runwayHeight + 0.015, 0);
+        centerDash.receiveShadow = true;
+        runwayGroup.add(centerDash);
+      }
+
+      const beaconMat = new THREE.MeshStandardMaterial({
+        color: 0xfef08a,
+        emissive: 0xf59e0b,
+        emissiveIntensity: 1.35,
+        roughness: 0.3,
+        flatShading: true
+      });
+      const beaconBaseMat = flatMat(0x57534e, 0.85);
+      for (let lx = -runwayWidth * 0.5 + 2.5; lx <= runwayWidth * 0.5 - 2.5; lx += 5.6) {
+        for (const lz of [-runwayDepth * 0.5 - 0.5, runwayDepth * 0.5 + 0.5]) {
+          const base = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.24, 0.3), beaconBaseMat);
+          base.position.set(lx, 0.12, lz);
+          base.castShadow = true;
+          runwayGroup.add(base);
+
+          const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.3, 0.34), beaconMat);
+          lamp.position.set(lx, 0.36, lz);
+          runwayGroup.add(lamp);
+        }
+      }
+
+      const forklift = new THREE.Group();
+      forklift.position.set(-48, 0.16, -15.6);
+      forklift.rotation.y = 0.45;
+      airport.add(forklift);
+
+      const forkYellow = flatMat(0xeab308, 0.6, 0.15);
+      const forkDark = flatMat(0x1f2937, 0.85, 0.15);
+      const forkBody = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.85, 1.05), forkYellow);
+      forkBody.position.set(0, 0.55, 0);
+      forkBody.castShadow = true;
+      forklift.add(forkBody);
+
+      const forkCage = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.15, 0.95), forkDark);
+      forkCage.position.set(-0.1, 1.45, 0);
+      forklift.add(forkCage);
+
+      const forkMast = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.2, 0.72), forkDark);
+      forkMast.position.set(0.82, 1.2, 0);
+      forklift.add(forkMast);
+
+      const forkPallet = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.85, 1.0), flatMat(0xc49a6c, 0.82));
+      forkPallet.position.set(1.38, 0.65, 0);
+      forkPallet.castShadow = true;
+      forklift.add(forkPallet);
+      addCircleCollider(-48, -15.6, 1.25);
+
+      const cargoPlane = new THREE.Group();
+      const planeStartLocal = new THREE.Vector3(-42, runwayHeight, -25);
+      const planeStartWorld = planeStartLocal.clone().applyAxisAngle(
+        new THREE.Vector3(0, 1, 0),
+        airport.rotation.y
+      ).add(airport.position);
+      cargoPlane.position.copy(planeStartWorld);
+      cargoPlane.rotation.y = airport.rotation.y;
+
+      const cpBodyMat = flatMat(0xeef2f6, 0.52, 0.18);
+      const cpBlueMat = flatMat(0x2d5da8, 0.58, 0.2);
+      const cpInteriorMat = flatMat(0x475569, 0.82, 0.15);
+      const cpFloorMat = flatMat(0x334155, 0.78, 0.2);
+      const cpDarkMat = flatMat(0x1f2937, 0.85, 0.15);
+      const crateTanMat = flatMat(0xc49a6c, 0.82);
+      const crateGreenMat = flatMat(0x5b7a44, 0.82);
+      const crateBlueMat = flatMat(0x3b5978, 0.75);
+
+      const cargoFloorLocalY = 1.25;
+
+      const interiorFloor = new THREE.Mesh(new THREE.BoxGeometry(12.8, 0.24, 3.4), cpFloorMat);
+      interiorFloor.position.set(-0.1, cargoFloorLocalY - 0.12, 0);
+      interiorFloor.receiveShadow = true;
+      cargoPlane.add(interiorFloor);
+
+      for (const railZ of [-1.15, 0, 1.15]) {
+        const rail = new THREE.Mesh(
+          new THREE.BoxGeometry(12.2, 0.03, 0.16),
+          railZ === 0 ? flatMat(0x94a3b8, 0.6) : flatMat(0xeab308, 0.7)
+        );
+        rail.position.set(-0.2, cargoFloorLocalY + 0.015, railZ);
+        cargoPlane.add(rail);
+      }
+
+      const rampLength = 3.9;
+      const rampSlope = Math.atan2(cargoFloorLocalY, rampLength);
+      const rampDeck = new THREE.Mesh(new THREE.BoxGeometry(rampLength, 0.2, 3.1), cpFloorMat);
+      rampDeck.position.set(-8.35, cargoFloorLocalY * 0.5 - 0.06, 0);
+      rampDeck.rotation.z = rampSlope;
+      rampDeck.castShadow = true;
+      rampDeck.receiveShadow = true;
+      cargoPlane.add(rampDeck);
+
+      const upperHatch = new THREE.Mesh(new THREE.BoxGeometry(3.5, 0.22, 3.1), cpBodyMat);
+      upperHatch.position.set(-8.1, cargoFloorLocalY + 2.45, 0);
+      upperHatch.rotation.z = 0.24;
+      upperHatch.castShadow = true;
+      cargoPlane.add(upperHatch);
+
+      for (const side of [-1, 1]) {
+        const sideWall = new THREE.Mesh(new THREE.BoxGeometry(12.8, 2.45, 0.28), cpBodyMat);
+        sideWall.position.set(-0.1, cargoFloorLocalY + 1.22, side * 1.72);
+        sideWall.castShadow = true;
+        sideWall.receiveShadow = true;
+        cargoPlane.add(sideWall);
+
+        const blueBand = new THREE.Mesh(new THREE.BoxGeometry(12.6, 0.52, 0.06), cpBlueMat);
+        blueBand.position.set(-0.1, cargoFloorLocalY + 0.55, side * 1.87);
+        cargoPlane.add(blueBand);
+
+        for (let lx = -4.5; lx <= 3.5; lx += 2.6) {
+          const lightBar = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.12, 0.14), warmGlowMat);
+          lightBar.position.set(lx, cargoFloorLocalY + 2.15, side * 1.48);
+          cargoPlane.add(lightBar);
+        }
+      }
+
+      const hullRoof = new THREE.Mesh(new THREE.BoxGeometry(12.8, 0.35, 3.6), cpBodyMat);
+      hullRoof.position.set(-0.1, cargoFloorLocalY + 2.55, 0);
+      hullRoof.castShadow = true;
+      cargoPlane.add(hullRoof);
+
+      const crateConfigs = [
+        [-4.2, -1.18, 1.15, 0.95, 0.85, crateTanMat],
+        [-2.5, -1.18, 1.05, 0.85, 0.82, crateBlueMat],
+        [-0.8, -1.18, 1.1, 1.05, 0.85, crateTanMat],
+        [-4.0, 1.18, 1.15, 0.95, 0.85, crateGreenMat],
+        [-2.2, 1.18, 1.0, 0.8, 0.82, crateTanMat],
+        [-0.4, 1.18, 1.05, 0.9, 0.82, crateGreenMat]
+      ];
+      for (const [cx, cz, cw, ch, cd, cmat] of crateConfigs) {
+        const crate = new THREE.Mesh(new THREE.BoxGeometry(cw, ch, cd), cmat);
+        crate.position.set(cx, cargoFloorLocalY + ch * 0.5, cz);
+        crate.castShadow = true;
+        crate.receiveShadow = true;
+        cargoPlane.add(crate);
+      }
+
+      const crewTable = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.68, 0.72), flatMat(0x94a3b8, 0.7));
+      crewTable.position.set(2.3, cargoFloorLocalY + 0.34, 1.12);
+      cargoPlane.add(crewTable);
+
+      const worldMapScreen = new THREE.Mesh(
+        new THREE.BoxGeometry(0.08, 0.65, 1.05),
+        new THREE.MeshStandardMaterial({ color: 0x1d4ed8, emissive: 0x2563eb, emissiveIntensity: 0.55 })
+      );
+      worldMapScreen.position.set(2.3, cargoFloorLocalY + 1.35, 1.54);
+      cargoPlane.add(worldMapScreen);
+
+      const cockpitNose = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.35, 3.1), cpBodyMat);
+      cockpitNose.position.set(7.4, cargoFloorLocalY + 0.55, 0);
+      cockpitNose.castShadow = true;
+      cargoPlane.add(cockpitNose);
+
+      const cockpitRoof = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.25, 2.9), cpBodyMat);
+      cockpitRoof.position.set(6.9, cargoFloorLocalY + 2.42, 0);
+      cockpitRoof.rotation.z = -0.18;
+      cockpitRoof.castShadow = true;
+      cargoPlane.add(cockpitRoof);
+
+      const dashConsole = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.95, 2.65), cpDarkMat);
+      dashConsole.position.set(6.3, cargoFloorLocalY + 0.48, 0);
+      cargoPlane.add(dashConsole);
+
+      const mkScr = (kind) => {
+        const c = document.createElement("canvas"); c.width = c.height = 128;
+        const g = c.getContext("2d"); g.fillStyle = "#06121f"; g.fillRect(0, 0, 128, 128);
+        g.strokeStyle = "#7CFC9A"; g.lineWidth = 3; g.strokeRect(8, 8, 112, 112);
+        if (kind === "pfd") {
+          g.fillStyle = "#2f7fd0"; g.fillRect(14, 14, 100, 50); g.fillStyle = "#e0961f"; g.fillRect(14, 64, 100, 50);
+          g.fillStyle = "#fff"; g.fillRect(34, 62, 60, 4);
+        } else {
+          g.fillStyle = "#38bdf8"; g.beginPath(); g.moveTo(64, 30); g.lineTo(72, 62); g.lineTo(100, 78); g.lineTo(100, 88);
+          g.lineTo(70, 78); g.lineTo(68, 98); g.lineTo(82, 106); g.lineTo(82, 112); g.lineTo(64, 106); g.lineTo(46, 112);
+          g.lineTo(46, 106); g.lineTo(60, 98); g.lineTo(58, 78); g.lineTo(28, 88); g.lineTo(28, 78); g.lineTo(56, 62); g.closePath(); g.fill();
+        }
+        const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding;
+        return new THREE.MeshBasicMaterial({ map: t });
+      };
+      [[-0.8, "pfd"], [0, "nd"], [0.8, "pfd"]].forEach(([sz, k]) => {
+        const d = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.5), mkScr(k));
+        d.position.set(5.81, cargoFloorLocalY + 0.9, sz); d.rotation.y = -Math.PI / 2; cargoPlane.add(d);
+      });
+      const ovh = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.12, 1.7), cpDarkMat);
+      ovh.position.set(5.0, cargoFloorLocalY + 2.3, 0); cargoPlane.add(ovh);
+      for (let i = 0; i < 8; i++) {
+        const l = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.04, 0.12), warmGlowMat);
+        l.position.set(5.0, cargoFloorLocalY + 2.23, -0.7 + i * 0.2); cargoPlane.add(l);
+      }
+      for (const pz of [-1.35, 0, 1.35]) {
+        const pil = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.2, 0.1), cpDarkMat);
+        pil.position.set(6.45, cargoFloorLocalY + 1.55, pz); pil.rotation.z = -0.34; cargoPlane.add(pil);
+      }
+      for (const hz of [-0.72, 0.72]) {
+        const hr = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.32, 0.42), cpDarkMat);
+        hr.position.set(4.58, cargoFloorLocalY + 1.3, hz); cargoPlane.add(hr);
+      }
+
+      const throttlePedestal = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.65, 0.48), cpDarkMat);
+      throttlePedestal.position.set(5.55, cargoFloorLocalY + 0.32, 0);
+      cargoPlane.add(throttlePedestal);
+
+      for (const seatZ of [-0.72, 0.72]) {
+        const seatBase = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.45, 0.56), cpInteriorMat);
+        seatBase.position.set(4.85, cargoFloorLocalY + 0.22, seatZ);
+        cargoPlane.add(seatBase);
+
+        const seatBack = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.82, 0.54), cpInteriorMat);
+        seatBack.position.set(4.6, cargoFloorLocalY + 0.72, seatZ);
+        cargoPlane.add(seatBack);
+      }
+
+      const frontWindshield = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.05, 2.65), glassMat);
+      frontWindshield.position.set(6.45, cargoFloorLocalY + 1.55, 0);
+      frontWindshield.rotation.z = -0.34;
+      cargoPlane.add(frontWindshield);
+
+      const tailCanvas = document.createElement("canvas");
+      tailCanvas.width = 256;
+      tailCanvas.height = 256;
+      const tctx = tailCanvas.getContext("2d");
+      tctx.fillStyle = "#2d5da8";
+      tctx.fillRect(0, 0, 256, 256);
+      tctx.fillStyle = "#f8fafc";
+      tctx.save();
+      tctx.translate(128, 134);
+      tctx.rotate(-0.55);
+      tctx.beginPath();
+      tctx.moveTo(-48, 0);
+      tctx.lineTo(-12, -10);
+      tctx.lineTo(10, -52);
+      tctx.lineTo(24, -52);
+      tctx.lineTo(12, -10);
+      tctx.lineTo(46, -12);
+      tctx.lineTo(56, -28);
+      tctx.lineTo(66, -28);
+      tctx.lineTo(60, 0);
+      tctx.lineTo(66, 28);
+      tctx.lineTo(56, 28);
+      tctx.lineTo(46, 12);
+      tctx.lineTo(12, 10);
+      tctx.lineTo(24, 52);
+      tctx.lineTo(10, 52);
+      tctx.lineTo(-12, 10);
+      tctx.closePath();
+      tctx.fill();
+      tctx.restore();
+
+      const tailTex = new THREE.CanvasTexture(tailCanvas);
+      tailTex.encoding = THREE.sRGBEncoding;
+      const tailWingMat = new THREE.MeshStandardMaterial({
+        map: tailTex,
+        roughness: 0.55,
+        flatShading: true
+      });
+
+      const cpVerticalTail = new THREE.Mesh(new THREE.BoxGeometry(2.6, 3.8, 0.3), tailWingMat);
+      cpVerticalTail.position.set(-5.4, cargoFloorLocalY + 4.3, 0);
+      cpVerticalTail.rotation.z = 0.32;
+      cpVerticalTail.castShadow = true;
+      cargoPlane.add(cpVerticalTail);
+
+      const cpHorizTail = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.24, 5.4), cpBodyMat);
+      cpHorizTail.position.set(-5.6, cargoFloorLocalY + 2.75, 0);
+      cpHorizTail.castShadow = true;
+      cargoPlane.add(cpHorizTail);
+
+      for (const side of [-1, 1]) {
+        const mainWing = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.3, 7.6), cpBodyMat);
+        mainWing.position.set(0.5, cargoFloorLocalY + 2.45, side * 5.2);
+        mainWing.rotation.y = side * -0.18;
+        mainWing.castShadow = true;
+        cargoPlane.add(mainWing);
+
+        for (const engOffset of [3.6, 6.2]) {
+          const nacelle = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.56, 2.05, 8), cpBodyMat);
+          nacelle.rotation.z = Math.PI / 2;
+          nacelle.position.set(1.4, cargoFloorLocalY + 1.85, side * engOffset);
+          nacelle.castShadow = true;
+          cargoPlane.add(nacelle);
+
+          const intake = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 0.22, 8), cpDarkMat);
+          intake.rotation.z = Math.PI / 2;
+          intake.position.set(2.38, cargoFloorLocalY + 1.85, side * engOffset);
+          cargoPlane.add(intake);
+        }
+      }
+
+      for (const wz of [-0.3, 0.3]) {
+        const nWheel = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.24, 10), cpDarkMat);
+        nWheel.rotation.x = Math.PI / 2;
+        nWheel.position.set(6.2, 0.38, wz);
+        nWheel.castShadow = true;
+        cargoPlane.add(nWheel);
+      }
+      for (const side of [-1, 1]) {
+        for (const wx of [-1.2, 0.4]) {
+          const mWheel = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.32, 10), cpDarkMat);
+          mWheel.rotation.x = Math.PI / 2;
+          mWheel.position.set(wx, 0.46, side * 1.85);
+          mWheel.castShadow = true;
+          cargoPlane.add(mWheel);
+        }
+      }
+
+      const taxiGroup = new THREE.Group();
+      taxiGroup.position.set(-12.2, 0.16, 11.2);
+      taxiGroup.rotation.y = 0.08;
+      airport.add(taxiGroup);
+
+      const taxiMat = flatMat(0xeab308, 0.55, 0.15);
+      const taxiBody = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.58, 3.3), taxiMat);
+      taxiBody.position.set(0, 0.42, 0);
+      taxiBody.castShadow = true;
+      taxiGroup.add(taxiBody);
+
+      const taxiCabin = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.52, 1.75), flatMat(0x334155, 0.3, 0.4));
+      taxiCabin.position.set(0, 0.92, -0.15);
+      taxiCabin.castShadow = true;
+      taxiGroup.add(taxiCabin);
+
+      const wheelMat = flatMat(0x1f2937, 0.9, 0.1);
+      const wheelOffsets = [
+        [-0.82, 0.26, 1.05],
+        [0.82, 0.26, 1.05],
+        [-0.82, 0.26, -1.05],
+        [0.82, 0.26, -1.05]
+      ];
+      for (const [wx, wy, wz] of wheelOffsets) {
+        const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.22, 8), wheelMat);
+        wh.rotation.z = Math.PI / 2;
+        wh.position.set(wx, wy, wz);
+        taxiGroup.add(wh);
+      }
+      addBoxCollider(-12.2, 11.2, 0.95, 1.75);
+
+      const tugGroup = new THREE.Group();
+      tugGroup.position.set(9.8, 0.16, 6.4);
+      airport.add(tugGroup);
+
+      const tugBody = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.65, 2.1), flatMat(0xf8fafc, 0.65));
+      tugBody.position.set(0, 0.45, 0);
+      tugBody.castShadow = true;
+      tugGroup.add(tugBody);
+      addBoxCollider(9.8, 6.4, 0.85, 1.25);
+
+      const bench = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.45, 0.65), flatMat(0xb47b44, 0.82));
+      bench.position.set(-0.4, 0.42, 5.5);
+      bench.castShadow = true;
+      airport.add(bench);
+      addBoxCollider(-0.4, 5.5, 0.95, 0.42);
+
+      const planterPositions = [
+        [-6.6, 4.9],
+        [1.2, 4.9]
+      ];
+      const bushMat = flatMat(0x5b8c32, 0.82);
+      for (const [bx, bz] of planterPositions) {
+        const pot = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.55, 1.15), trimMat);
+        pot.position.set(bx, 0.46, bz);
+        pot.castShadow = true;
+        airport.add(pot);
+
+        const shrub = new THREE.Mesh(new THREE.DodecahedronGeometry(0.55, 0), bushMat);
+        shrub.position.set(bx, 0.95, bz);
+        shrub.castShadow = true;
+        airport.add(shrub);
+        addCircleCollider(bx, bz, 0.68);
+      }
+
+      const treePositions = [
+        [-12.5, 8.8, 1.35],
+        [-12.2, 4.2, 1.15],
+        [4.2, 5.2, 1.2]
+      ];
+      for (const [tx, tz, sc] of treePositions) {
+        const tGroup = new THREE.Group();
+        tGroup.position.set(tx, 0, tz);
+        tGroup.scale.setScalar(sc);
+
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.28, 1.5, 6), flatMat(0x6d4c33, 0.88));
+        trunk.position.set(0, 0.75, 0);
+        trunk.castShadow = true;
+        tGroup.add(trunk);
+
+        const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(1.15, 0), bushMat);
+        crown.position.set(0, 2.05, 0);
+        crown.castShadow = true;
+        tGroup.add(crown);
+
+        airport.add(tGroup);
+        addCircleCollider(tx, tz, 0.55 * sc);
+      }
+
+      function getWalkableGroundY(worldX, worldZ) {
+        const dx = worldX - airport.position.x;
+        const dz = worldZ - airport.position.z;
+        const cos = Math.cos(airport.rotation.y);
+        const sin = Math.sin(airport.rotation.y);
+        const lx = dx * cos - dz * sin;
+        const lz = dx * sin + dz * cos;
+
+        if (lx >= -14.5 && lx <= 9.5 && lz >= -3.8 && lz <= 4.8) {
+          return groundY + floorTopY;
+        }
+        if (lx >= -15.5 && lx <= 21.5 && lz > 4.8 && lz <= 15.5) {
+          return groundY + 0.16;
+        }
+        if (lx >= -90.0 && lx <= 46.0 && lz >= -32.5 && lz <= -17.5) {
+          return groundY + runwayHeight;
+        }
+        return groundY;
+      }
+
+      function resolveAirportCollisions(pos, radius) {
+        for (const col of colliders) {
+          if (col.disabled) continue;
+          if (col.type === "circle") {
+            const dx = pos.x - col.cx;
+            const dz = pos.z - col.cz;
+            const dist = Math.hypot(dx, dz);
+            const minDist = radius + col.r;
+            if (dist < minDist) {
+              if (dist > 0.0001) {
+                const push = minDist - dist;
+                pos.x += (dx / dist) * push;
+                pos.z += (dz / dist) * push;
+              } else {
+                pos.x += minDist;
+              }
+            }
+          } else if (col.type === "box") {
+            const dx = pos.x - col.cx;
+            const dz = pos.z - col.cz;
+            const cos = Math.cos(col.rotY);
+            const sin = Math.sin(col.rotY);
+            const lx = dx * cos - dz * sin;
+            const lz = dx * sin + dz * cos;
+
+            const closestX = Math.max(-col.halfW, Math.min(col.halfW, lx));
+            const closestZ = Math.max(-col.halfD, Math.min(col.halfD, lz));
+            const diffX = lx - closestX;
+            const diffZ = lz - closestZ;
+            const distSq = diffX * diffX + diffZ * diffZ;
+
+            if (distSq < radius * radius) {
+              const d = Math.sqrt(distSq);
+              let pushX = 0;
+              let pushZ = 0;
+              if (d > 0.0001) {
+                const overlap = radius - d;
+                pushX = (diffX / d) * overlap;
+                pushZ = (diffZ / d) * overlap;
+              } else {
+                const penX = col.halfW - Math.abs(lx);
+                const penZ = col.halfD - Math.abs(lz);
+                if (penX < penZ) {
+                  pushX = (lx >= 0 ? 1 : -1) * (penX + radius);
+                } else {
+                  pushZ = (lz >= 0 ? 1 : -1) * (penZ + radius);
+                }
+              }
+              const newLx = lx + pushX;
+              const newLz = lz + pushZ;
+              const wCos = Math.cos(col.rotY);
+              const wSin = Math.sin(col.rotY);
+              pos.x = col.cx + (newLx * wCos + newLz * wSin);
+              pos.z = col.cz + (newLz * wCos - newLx * wSin);
+            }
+          }
+        }
+      }
+
+      return {
+        group: airport,
+        flyablePlane: cargoPlane,
+        cargoFloorLocalY,
+        getWalkableGroundY,
+        resolveAirportCollisions,
+        colliders, addBoxCollider, rampDeck, upperHatch, rampLength, rampSlope
+      };
+    }
+
+    function buildExtras(THREE, scene, airport, ctx) {
+      const p = ctx.player, pl = ctx.planeState;
+      const M = (c, r = 0.8, m = 0.1) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m, flatShading: true });
+      const EM = (c, e) => new THREE.MeshStandardMaterial({ color: c, emissive: e, emissiveIntensity: 1.1, flatShading: true });
+      const box = (g, w, h, d, mat, x, y, z, sh = true) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.castShadow = sh; m.receiveShadow = true; g.add(m); return m; };
+      const cyl = (g, rt, rb, h, mat, x, y, z, rx = 0, rz = 0, sg = 10) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, sg), mat); m.position.set(x, y, z); m.rotation.set(rx, 0, rz); m.castShadow = true; g.add(m); return m; };
+      const cols = airport.colliders;
+      const wallBox = (x, z, hw, hd, rotY = 0) => { const c = { type: "box", cx: x, cz: z, halfW: hw, halfD: hd, rotY }; cols.push(c); return c; };
+      const circ = (x, z, r) => cols.push({ type: "circle", cx: x, cz: z, r });
+      const G = { carried: null, strength: 100, health: 100, fuel: 60, driving: null, crates: [], vehicles: [], isl: [{ x: 0, z: 0, h: MAIN_H, seed: MAIN_SEED, n: "Heimatinsel" }], rw: [], zones: [], loaded: [], zoom: 0, lt: 0, nitro: 100, boosting: false, nKey: false, nTouch: false, sv: 0, boot: false, jobs: [], job: null, money: 0, ramp: 0, msg: "", msgT: 0, prevVy: 0, planePV: 0, wasAir: false, calm: 0, fr: 0 };
+      const white = M(0xf1f5f9, 0.6), blue = M(0x2d5da8), yel = M(0xeab308, 0.6), dark = M(0x1f2937), gray = M(0x6b7280), asph = M(0x4b515c, 0.92), orange = M(0xea580c, 0.7);
+      const glass = new THREE.MeshStandardMaterial({ color: 0x3b6998, roughness: 0.2, metalness: 0.5, transparent: true, opacity: 0.6, flatShading: true });
+      const lampM = EM(0xfff3c4, 0xffb84a), amber = EM(0xfbbf24, 0xf59e0b);
+      const sign = (txt, w, h, bg = "#1e293b", fg = "#fbbf24") => {
+        const c = document.createElement("canvas"); c.width = 512; c.height = Math.round(512 * h / w);
+        const g = c.getContext("2d"); g.fillStyle = bg; g.fillRect(0, 0, c.width, c.height);
+        g.strokeStyle = fg; g.lineWidth = 8; g.strokeRect(6, 6, c.width - 12, c.height - 12);
+        g.fillStyle = fg; g.font = "800 " + Math.round(c.height * 0.5) + "px Inter, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(txt, c.width / 2, c.height / 2 + 3);
+        const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding;
+        const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.2), new THREE.MeshStandardMaterial({ map: t, roughness: 0.6 })); m.castShadow = true; return m;
+      };
+      const gy = (x, z) => {
+        if (x >= -61 && x <= -39 && z >= -32 && z <= -16) return 0.2;
+        if (x >= -54 && x <= -26 && z >= 7 && z <= 52) return 0.2;
+        for (const d of G.rw) if (Math.abs(x - d.x) < 40 && Math.abs(z - d.z) < 4.6) return 0.16;
+        return 0;
+      };
+      const groundAt = (x, z) => Math.max(airport.getWalkableGroundY(x, z), gy(x, z));
+
+      box(scene, 28, 0.2, 45, asph, -40, 0.1, 29.5, false);
+      const shed = (cx, cz, w, d, h, door, mat, label, ow = 8) => {
+        const g = new THREE.Group(); scene.add(g);
+        const t = 0.5, hw = w / 2, hd = d / 2, fz = door === "s" ? hd : -hd, bz = -fz, sw = (w - ow) / 2;
+        box(g, w, 0.2, d, asph, cx, 0.1, cz, false);
+        box(g, w + 0.6, 0.5, d + 0.6, gray, cx, h + 0.25, cz);
+        const wl = (x, z, ww, dd) => { box(g, ww, h, dd, mat, x, h / 2, z); wallBox(x, z, ww / 2, dd / 2); };
+        wl(cx, cz + bz, w, t); wl(cx - hw, cz, t, d); wl(cx + hw, cz, t, d);
+        wl(cx - hw + sw / 2, cz + fz, sw, t); wl(cx + hw - sw / 2, cz + fz, sw, t);
+        box(g, ow, h - 3.8, t, gray, cx, 3.8 + (h - 3.8) / 2, cz + fz);
+        for (let i = -1; i <= 1; i++) box(g, 2.2, 0.12, 0.5, lampM, cx + i * (w / 3.2), h - 0.2, cz, false);
+        const sg = sign(label, 7, 1.5); sg.position.set(cx, h + 1.4, cz + fz + (door === "s" ? 0.4 : -0.4));
+        if (door !== "s") sg.rotation.y = Math.PI; g.add(sg);
+      };
+      shed(-40, 14, 14, 10, 5, "s", M(0x7b8794), "GARAGE");
+      shed(-40, 42, 24, 16, 6, "n", M(0x8a8f98), "LAGERHAUS");
+
+      const defs = [
+        { n: "Schwere Stahlkiste", w: 1, s: [1.1, 0.9, 0.9], m: M(0x3b4a5c, 0.6, 0.3) },
+        { n: "Frachtkiste", w: 0.6, s: [1.0, 1.0, 1.0], m: M(0xc49a6c, 0.82) },
+        { n: "Militärbox", w: 1, s: [1.2, 0.8, 0.8], m: M(0x5b7a44, 0.8) },
+        { n: "Paket", w: 0.25, s: [0.7, 0.6, 0.6], m: M(0xd9b07a, 0.85) }
+      ];
+      const addCrate = (d, x, y, z, ry = 0) => {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(d.s[0], d.s[1], d.s[2]), d.m);
+        m.position.set(x, y + d.s[1] / 2, z); m.rotation.y = ry; m.castShadow = true; m.receiveShadow = true;
+        m.userData = { w: d.w, name: d.n, h: d.s[1] };
+        box(m, d.s[0] + 0.04, d.s[1] + 0.04, 0.1, dark, 0, 0, 0, false);
+        scene.add(m); G.crates.push(m);
+      };
+      for (let i = 0; i < 6; i++) {
+        addCrate(defs[i % 4], -49 + (i % 3) * 1.6, 0.2, 38 + Math.floor(i / 3) * 2.4, 0.1 * i);
+        addCrate(defs[(i + 1) % 4], -31 - (i % 3) * 1.6, 0.2, 38 + Math.floor(i / 3) * 2.4, -0.1 * i);
+      }
+      [-47, -40, -33].forEach((x, k) => {
+        for (const yy of [1.3, 2.7]) box(scene, 5, 0.15, 1.2, M(0x9a6b3f), x, yy, 48.8);
+        for (const px of [-2.4, 2.4]) box(scene, 0.15, 3.4, 1.2, M(0x475569), x + px, 1.7, 48.8);
+        wallBox(x, 48.8, 2.5, 0.65);
+        [1.3, 2.7].forEach((yy, j) => { addCrate(defs[(k + j) % 4], x - 1.2, yy + 0.075, 48.8); addCrate(defs[(k + j + 2) % 4], x + 1.2, yy + 0.075, 48.8); });
+      });
+
+      const fenceM = new THREE.MeshStandardMaterial({ color: 0x9ca3af, transparent: true, opacity: 0.35, side: THREE.DoubleSide });
+      const fence = (x1, z1, x2, z2) => {
+        const L = Math.hypot(x2 - x1, z2 - z1), cx = (x1 + x2) / 2, cz = (z1 + z2) / 2, ax = Math.abs(x2 - x1) > Math.abs(z2 - z1);
+        box(scene, ax ? L : 0.06, 1.6, ax ? 0.06 : L, fenceM, cx, 0.9, cz, false);
+        for (let t = 0; t <= L + 0.01; t += 4) box(scene, 0.18, 1.8, 0.18, M(0x4b5563), ax ? x1 + t : x1, 0.9, ax ? z1 : z1 + t);
+        wallBox(cx, cz, ax ? L / 2 : 0.15, ax ? 0.15 : L / 2);
+      };
+      fence(-55, 7, -26, 7); fence(-55, 52, -26, 52); fence(-55, 7, -55, 52); fence(-26, 7, -26, 20); fence(-26, 32, -26, 52);
+      const cone = (g, x, z) => { const c = new THREE.Group(); c.position.set(x, 0, z); cyl(c, 0.04, 0.3, 0.75, orange, 0, 0.375, 0, 0, 0, 8); cyl(c, 0.2, 0.24, 0.12, white, 0, 0.4, 0, 0, 0, 8); g.add(c); };
+      [[-46, 21], [-34, 21], [-31, 12], [-49, 30], [-30, 30], [-44, 33], [-36, 33]].forEach(([x, z]) => { cone(scene, x, z); circ(x, z, 0.3); });
+      [[6, 13.4], [12, 13.4], [-3, 13.4], [17, 13.4]].forEach(([x, z]) => cone(airport.group, x, z));
+      shed(-50, -24, 22, 16, 6, "n", M(0x5f6b7a), "UPGRADES", 12);
+      const SHOP = { x: -50, z: -17.8 };
+      {
+        const pc = document.createElement("canvas"); pc.width = 512; pc.height = 400; const pg = pc.getContext("2d");
+        pg.fillStyle = "#4b515c"; pg.fillRect(0, 0, 512, 400); pg.strokeStyle = "#eab308"; pg.lineWidth = 10; pg.strokeRect(10, 10, 492, 380);
+        pg.fillStyle = "#eab308"; pg.textAlign = "center"; pg.font = "800 46px Inter,sans-serif"; pg.fillText("WARTUNGSPLATZ", 256, 150); pg.font = "100px serif"; pg.fillText("✈", 256, 280);
+        const pt = new THREE.CanvasTexture(pc); pt.encoding = THREE.sRGBEncoding;
+        box(scene, 26, 0.1, 20, asph, -50, 0.05, -44, false);
+        const pp = new THREE.Mesh(new THREE.PlaneGeometry(26, 20), new THREE.MeshBasicMaterial({ map: pt })); pp.rotation.x = -Math.PI / 2; pp.position.set(-50, 0.11, -44); scene.add(pp);
+        [[-37, -34], [-63, -34], [-37, -54], [-63, -54]].forEach(([x, z]) => { cone(scene, x, z); circ(x, z, 0.3); });
+        box(scene, 3.2, 1.1, 1, dark, -50, 0.75, -17.8); wallBox(-50, -17.8, 1.6, 0.55);
+        const ss = sign("UPGRADES", 2.4, 0.9, "#0c4a6e", "#7dd3fc"); ss.position.set(-50, 1.9, -18.35); scene.add(ss);
+        box(scene, 1.4, 0.9, 0.7, M(0xdc2626), -57, 0.65, -18); wallBox(-57, -18, 0.7, 0.35);
+        box(scene, 3, 0.6, 1.6, dark, -55, 0.5, -27); cyl(scene, 1.1, 1.1, 3.2, M(0x9ca3af, 0.4, 0.6), -55, 1.7, -27, 0, Math.PI / 2, 14); wallBox(-55, -27, 1.7, 1.0);
+        for (const [x, z] of [[-44, -18], [-43.2, -19.2]]) cyl(scene, 0.55, 0.55, 0.45, dark, x, 0.45, z, 0, 0, 12);
+        box(scene, 0.12, 2.6, 3.2, M(0x475569), -60.2, 1.5, -24, false);
+      }
+
+      for (const [x, z] of [[-27, 14], [-27, 40]]) { cyl(scene, 0.1, 0.12, 5.5, dark, x, 2.75, z); box(scene, 0.9, 0.2, 0.5, lampM, x, 5.6, z, false); circ(x, z, 0.25); }
+      box(airport.group, 37, 1.5, 0.06, fenceM, 3, 0.95, 16.2, false);
+      for (let x = -15.5; x <= 21.6; x += 3.7) box(airport.group, 0.16, 1.7, 0.16, M(0x4b5563), x, 0.85, 16.2);
+      airport.addBoxCollider(3, 16.2, 18.7, 0.15);
+      cyl(airport.group, 0.05, 0.07, 3, dark, 13.2, 15.2, -3.5); cyl(airport.group, 0.05, 0.05, 1.5, M(0xdc2626), 14.0, 14.6, -3.5);
+
+      const wheel = (g, x, y, z, r = 0.5) => cyl(g, r, r, 0.42, dark, x, y, z, 0, Math.PI / 2, 12);
+      const cabin = (g, x, y, z) => {
+        box(g, 1.8, 0.3, 0.45, dark, 0, y, z);
+        const w = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.03, 6, 14), dark);
+        w.position.set(x, y + 0.3, z - 0.55); w.rotation.x = 0.9; g.add(w);
+      };
+      const SL = [[-0.5, -0.4], [0.5, -0.4], [-0.5, -1.7], [0.5, -1.7]];
+      const mkTruck = () => {
+        const g = new THREE.Group();
+        box(g, 2.1, 0.45, 6, dark, 0, 0.75, 0); box(g, 2.0, 1.4, 1.9, white, 0, 1.7, 1.9); box(g, 1.7, 0.6, 0.1, glass, 0, 1.95, 2.88);
+        box(g, 2.02, 0.3, 1.2, blue, 0, 1.3, 1.9); box(g, 2.3, 0.3, 0.3, yel, 0, 0.62, 3.05);
+        box(g, 2.2, 0.12, 3.5, M(0x475569), 0, 1.0, -1.1);
+        for (const sx of [-1.08, 1.08]) box(g, 0.08, 0.5, 3.5, yel, sx, 1.3, -1.1);
+        box(g, 2.2, 0.5, 0.08, yel, 0, 1.3, -2.85); box(g, 2.2, 0.8, 0.1, gray, 0, 1.45, 0.65);
+        for (const sx of [-0.7, 0.7]) box(g, 0.3, 0.2, 0.08, lampM, sx, 0.95, 3.1, false);
+        box(g, 0.4, 0.25, 0.4, amber, 0, 2.55, 1.9, false);
+        for (const wz of [2.0, -1.9]) for (const sx of [-1.05, 1.05]) wheel(g, sx, 0.5, wz);
+        cabin(g, 0.5, 1.5, 2.55);
+        return g;
+      };
+      const mkTank = () => {
+        const g = new THREE.Group();
+        box(g, 2.3, 0.5, 7, dark, 0, 0.8, 0); box(g, 2.3, 1.7, 2, white, 0, 1.85, 2.8); box(g, 2.32, 0.4, 2, yel, 0, 1.15, 2.8);
+        box(g, 1.9, 0.7, 0.1, glass, 0, 2.2, 3.82); box(g, 2.5, 0.3, 0.3, dark, 0, 0.62, 3.9);
+        cyl(g, 1.05, 1.05, 4.6, white, 0, 2.1, -1.0, Math.PI / 2, 0, 12); cyl(g, 1.07, 1.07, 1.3, yel, 0, 2.1, -1.0, Math.PI / 2, 0, 12);
+        box(g, 0.1, 0.6, 0.6, M(0xdc2626), 1.08, 2.1, -2.4, false); box(g, 0.25, 1.0, 1.2, dark, 1.2, 1.3, -3.0);
+        for (const sx of [-0.6, 0.6]) box(g, 0.35, 0.25, 0.35, amber, sx, 2.85, 2.4, false);
+        for (const sx of [-0.7, 0.7]) box(g, 0.3, 0.2, 0.08, lampM, sx, 0.95, 3.95, false);
+        for (const wz of [2.9, -0.6, -2.3]) for (const sx of [-1.15, 1.15]) wheel(g, sx, 0.52, wz, 0.52);
+        cabin(g, 0.55, 1.5, 3.3);
+        return g;
+      };
+      const spawn = (type, x, z, name, hw, hd, spd) => {
+        const g = type === "truck" ? mkTruck() : mkTank(); scene.add(g);
+        const v = { type, g, name, x, z, h: 0, speed: 0, load: [], eye: type === "truck" ? [0.5, 2.05, 1.45] : [0.55, 2.35, 2.2], max: spd, col: wallBox(x, z, hw, hd, 0) };
+        g.position.set(x, 0.2, z); G.vehicles.push(v); return v;
+      };
+      const truck = spawn("truck", -43, 14, "Transporter", 1.15, 3.1, 15);
+      const tank = spawn("tank", -37, 14, "Tankwagen", 1.3, 3.6, 11);
+      const hose = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 1, 6), dark); hose.visible = false; scene.add(hose);
+      const near = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+      const tmp = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+
+      const mkZone = (parent, lx, ly, lz, name) => {
+        const c = document.createElement("canvas"); c.width = c.height = 256;
+        const g = c.getContext("2d"); g.fillStyle = "#eab308"; g.fillRect(0, 0, 256, 256); g.fillStyle = "#1f2937"; g.fillRect(18, 18, 220, 220);
+        g.fillStyle = "#fbbf24"; g.textAlign = "center"; g.font = "800 34px Inter,sans-serif"; g.fillText("LIEFERZONE", 128, 100); g.font = "700 24px Inter,sans-serif"; g.fillText(name, 128, 140); g.font = "56px serif"; g.fillText("📦", 128, 210);
+        const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding;
+        const plate = new THREE.Mesh(new THREE.PlaneGeometry(6, 6), new THREE.MeshBasicMaterial({ map: t })); plate.rotation.x = -Math.PI / 2; plate.position.set(lx, ly + 0.1, lz); parent.add(plate);
+        const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 40, 8, 1, true), new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide }));
+        beam.position.set(lx, ly + 20, lz); beam.visible = false; parent.add(beam);
+        parent.updateMatrixWorld(true);
+        const w = plate.getWorldPosition(new THREE.Vector3());
+        return { n: name, x: w.x, z: w.z, y: w.y, beam };
+      };
+
+      const hash = (a, b, c = 0) => { let h = Math.imul(a, 374761393) ^ Math.imul(b, 668265263) ^ Math.imul(c, 1274126177); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+      const RING = (k) => 300 * Math.pow(k, 1.5), NK = (k) => 3 + k;
+      const NA = ["Nord", "Süd", "Palm", "Fels", "Korall", "Möwen", "Sturm", "Nebel", "Sonnen", "Mond", "Adler", "Perlen", "Wal", "Kiefern", "Sand", "Eis", "Raben", "Lagunen"];
+      const NB = ["insel", "hafen", "spitze", "riff", "bucht", "horn", "eiland", "strand", "kap"];
+      const defCache = new Map();
+      const islandDef = (k, i) => {
+        const key = k + ":" + i; let d = defCache.get(key); if (d) return d;
+        const ang = hash(k, 99) * 6.2832 + (i + (hash(k, i, 1) - 0.5) * 0.5) / NK(k) * 6.2832;
+        const r = RING(k) * (1 + (hash(k, i, 2) - 0.5) * 0.2);
+        d = { k, i, key, x: Math.round(Math.cos(ang) * r), z: Math.round(Math.sin(ang) * r), h: 56 + hash(k, i, 3) * 20, seed: hash(k, i, 4) * 6,
+          n: NA[Math.floor(hash(k, i, 5) * NA.length)] + NB[Math.floor(hash(k, i, 6) * NB.length)], loaded: false };
+        d.zone = { n: d.n, x: d.x, z: d.z + 14, y: 0.1, beam: null, key };
+        defCache.set(key, d); return d;
+      };
+      const islandsNear = (px, pz, range) => {
+        const rp = Math.hypot(px, pz), out = [];
+        const kLo = Math.max(1, Math.floor(Math.pow(Math.max(0, rp - range - 250) / 300, 2 / 3))), kHi = Math.ceil(Math.pow((rp + range + 250) / 300, 2 / 3));
+        for (let k = kLo; k <= kHi; k++) for (let i = 0; i < NK(k); i++) { const d = islandDef(k, i); if (Math.hypot(d.x - px, d.z - pz) < range + d.h * 1.3) out.push(d); }
+        return out;
+      };
+      const LOAD = 850, UNLOAD = 1150;
+      const loadIsland = (d) => {
+        const g = new THREE.Group(); g.position.set(d.x, 0, d.z); scene.add(g); d.g = g; d.cols = [];
+        const W = (x, z, hw, hd) => d.cols.push(wallBox(d.x + x, d.z + z, hw, hd));
+        const C = (x, z, r) => { const c = { type: "circle", cx: d.x + x, cz: d.z + z, r }; cols.push(c); d.cols.push(c); };
+        g.add(createRoundIsland(THREE, d.h, d.seed));
+        box(g, 82, 0.16, 9, M(0x3f444e, 0.92), 0, 0.08, 0, false);
+        for (let x = -36; x <= 36; x += 6) box(g, 2.6, 0.03, 0.35, M(0xf1f5f9), x, 0.17, 0, false);
+        box(g, 14, 5, 8, M(0x6b7280), 0, 2.5, -14); box(g, 15, 0.4, 9, gray, 0, 5.2, -14); box(g, 12, 1.8, 0.1, glass, 0, 2.6, -9.9, false); W(0, -14, 7, 4);
+        const sg = sign(d.n.toUpperCase(), 9, 1.5, "#374151", "#f8fafc"); sg.position.set(0, 6.3, -9.6); g.add(sg);
+        box(g, 2.4, 9, 2.4, M(0x9ca3af), 14, 4.5, -14); cyl(g, 2.3, 1.7, 1.2, gray, 14, 9.4, -14, 0, 0, 8); cyl(g, 2.1, 2.1, 1.5, glass, 14, 10.7, -14, 0, 0, 8); C(14, -14, 1.8);
+        box(g, 5, 3, 4, M(0x6b7280), -9, 1.5, 15); box(g, 5.6, 0.3, 4.6, gray, -9, 3.15, 15); W(-9, 15, 2.5, 2);
+        const as = sign("ANNAHME", 4, 1); as.position.set(-6.4, 2.2, 15); as.rotation.y = Math.PI / 2; g.add(as);
+        box(g, 1, 1.6, 1, yel, 18, 0.8, 8); box(g, 1.2, 0.2, 1.2, dark, 18, 1.7, 8); W(18, 8, 0.6, 0.6);
+        const rr = mulberry32(Math.floor(d.seed * 1000) + 3);
+        for (let t = 0, n = 0; t < 80 && n < 10; t++) {
+          const a = rr() * 6.2832, r = 24 + rr() * (0.74 * d.h - 24), x = Math.cos(a) * r, z = Math.sin(a) * r;
+          if (Math.abs(z) < 9 || (Math.abs(x) < 22 && z < -6 && z > -24) || (Math.abs(x) < 20 && z > 8 && z < 26)) continue;
+          cyl(g, 0.2, 0.28, 1.5, M(0x6d4c33), x, 0.75, z, 0, 0, 6);
+          const c = new THREE.Mesh(new THREE.DodecahedronGeometry(1.2, 0), M(0x5b8c32)); c.position.set(x, 2.2, z); c.castShadow = true; g.add(c); C(x, z, 0.5); n++;
+        }
+        d.zone.beam = mkZone(g, 0, 0, 14, d.n).beam; d.zone.beam.visible = !!G.job && G.job.zone === d.zone;
+        G.isl.push(d); G.rw.push(d); G.loaded.push(d); d.loaded = true;
+      };
+      const unloadIsland = (d) => {
+        scene.remove(d.g);
+        d.g.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } });
+        for (const c of d.cols) { const ix = cols.indexOf(c); if (ix >= 0) cols.splice(ix, 1); }
+        for (const l of [G.isl, G.rw, G.loaded]) { const ix = l.indexOf(d); if (ix >= 0) l.splice(ix, 1); }
+        d.zone.beam = null; d.g = null; d.loaded = false;
+      };
+      const refreshIslands = (px, pz, all) => {
+        for (const d of G.loaded.slice()) if (Math.hypot(d.x - px, d.z - pz) > UNLOAD) unloadIsland(d);
+        for (const d of islandsNear(px, pz, LOAD)) if (!d.loaded) { loadIsland(d); if (!all) break; }
+      };
+      const MAIN = G.isl[0];
+      const ZOOM = [600, 1800, 6000];
+      refreshIslands(0, 0, true);
+
+      const css = document.createElement("style");
+      css.textContent = "#xHud{position:fixed;left:14px;top:14px;z-index:12;width:190px;display:flex;flex-direction:column;gap:6px;pointer-events:none;font:700 11px Inter,system-ui,sans-serif;color:#f1f5f9}" +
+        ".xb{background:rgba(15,23,42,.75);border:1px solid rgba(255,255,255,.15);border-radius:9px;padding:4px 7px}.xt{height:8px;border-radius:5px;background:rgba(255,255,255,.14);margin-top:3px;overflow:hidden}.xf{height:100%;width:100%;border-radius:5px}" +
+        "#xMap{position:fixed;right:14px;top:62px;z-index:12;width:170px;height:170px;border-radius:14px;border:2px solid rgba(255,255,255,.35);background:#0b3a5c;pointer-events:none}" +
+        "#xMsg{position:fixed;left:50%;bottom:150px;transform:translateX(-50%);z-index:12;padding:7px 14px;border-radius:12px;background:rgba(15,23,42,.82);color:#f8fafc;font:700 13px Inter,system-ui,sans-serif;pointer-events:none;display:none;text-align:center;max-width:90vw}" +
+        "#xBtns{position:fixed;right:14px;bottom:130px;z-index:12;display:flex;flex-direction:column;gap:8px}#xBtns button{padding:10px 13px;border-radius:12px;border:1px solid rgba(255,255,255,.25);background:rgba(15,23,42,.82);color:#f8fafc;font:700 12px Inter,system-ui,sans-serif;touch-action:manipulation}";
+      css.textContent += "#xBoard{position:fixed;inset:0;z-index:30;background:rgba(2,6,23,.7);display:none;align-items:center;justify-content:center;padding:14px;font:600 13px Inter,system-ui,sans-serif}" +
+        "#xBoard .xp{width:min(520px,100%);max-height:86vh;overflow:auto;background:#b8895a;border:6px solid #6d4c33;border-radius:14px;padding:12px;color:#1f2937}" +
+        "#xBoard .xh{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:16px}" +
+        "#xBoard .xr{display:flex;gap:10px;align-items:center;justify-content:space-between;background:#fef9c3;border-radius:8px;padding:9px 10px;margin:8px 0;box-shadow:0 2px 6px rgba(0,0,0,.3)}" +
+        "#xBoard .xr.on{background:#bbf7d0}#xBoard .xm{font-weight:800;color:#15803d;font-size:16px;white-space:nowrap}" +
+        "#xBoard button{padding:7px 11px;border-radius:9px;border:1px solid #6d4c33;background:#fff;font-weight:700;touch-action:manipulation}#xBoard .xs{font-size:11px;margin-top:6px}";
+      document.head.appendChild(css);
+      const hud = document.createElement("div"); hud.id = "xHud";
+      const bars = {};
+      [["health", "❤️ Leben", "#ef4444"], ["fuel", "⛽ Treibstoff Flugzeug", "#f59e0b"], ["str", "💪 Stärke", "#22c55e"], ["nitro", "🚀 Nitro", "#a855f7"]].forEach(([k, l, c]) => {
+        const b = document.createElement("div"); b.className = "xb"; b.innerHTML = "<span>" + l + "</span> <span class='xv' style='float:right'></span><div class='xt'><div class='xf' style='background:" + c + "'></div></div>";
+        hud.appendChild(b); bars[k] = { f: b.querySelector(".xf"), v: b.querySelector(".xv") };
+      });
+      document.body.appendChild(hud);
+      const mapC = document.createElement("canvas"); mapC.id = "xMap"; mapC.width = 340; mapC.height = 340; document.body.appendChild(mapC);
+      const mg = mapC.getContext("2d");
+      mapC.style.pointerEvents = "auto"; mapC.style.cursor = "pointer";
+      ["touchstart", "mousedown", "pointerdown"].forEach((ev) => mapC.addEventListener(ev, (e) => e.stopPropagation()));
+      mapC.addEventListener("click", (e) => { e.stopPropagation(); G.zoom = (G.zoom + 1) % 3; });
+      const msgEl = document.createElement("div"); msgEl.id = "xMsg"; document.body.appendChild(msgEl);
+      const btns = document.createElement("div"); btns.id = "xBtns";
+      [["🚗 Fahrzeug / Cockpit (E)", () => ctx.use()], ["📦 Heben / Ablegen (F)", () => api.grab()], ["🔓 Ladeklappe (G)", () => api.toggleRamp()]].forEach(([t, f]) => {
+        const b = document.createElement("button"); b.type = "button"; b.textContent = t; b.addEventListener("click", (e) => { e.stopPropagation(); f(); }); btns.appendChild(b);
+      });
+      document.body.appendChild(btns);
+      const say = (t) => { G.msg = t; G.msgT = 2.4; };
+
+      const BOARD = { x: 0, z: 0 };
+      const dByName = {}; defs.forEach((d) => { dByName[d.n] = d; });
+      let jid = 1;
+      const fmtD = (m) => m >= 1000 ? (m / 1000).toFixed(1) + " km" : Math.round(m) + " m";
+      const genJob = (slot) => {
+        const d0 = defs[Math.floor(Math.random() * 4)], k = slot < 2 ? 1 : 2 + Math.floor(Math.random() * 2);
+        const isl = islandDef(k, Math.floor(Math.random() * NK(k))), dist = Math.hypot(isl.x, isl.z), n = 2 + Math.floor(Math.random() * 3);
+        const base = d0.w >= 1 ? 160 : d0.w >= 0.5 ? 120 : 80;
+        return { id: jid++, slot, name: d0.n, n, zone: isl.zone, dist, reward: Math.round(n * (base + dist * 0.25) / 10) * 10, have: 0 };
+      };
+      for (let i = 0; i < 4; i++) G.jobs.push(genJob(i));
+      const bg = new THREE.Group(); bg.position.set(7.5, 0.2, 8.0); airport.group.add(bg);
+      for (const px of [-1.7, 1.7]) box(bg, 0.2, 2.4, 0.2, M(0x6d4c33), px, 1.2, 0);
+      box(bg, 3.8, 2.2, 0.2, M(0x8b5a2b), 0, 2.0, 0); box(bg, 4.1, 0.15, 0.55, M(0x6d4c33), 0, 3.2, 0.1);
+      const bc = document.createElement("canvas"); bc.width = 544; bc.height = 304; const bx = bc.getContext("2d");
+      const btex = new THREE.CanvasTexture(bc); btex.encoding = THREE.sRGBEncoding;
+      const face = new THREE.Mesh(new THREE.PlaneGeometry(3.5, 1.95), new THREE.MeshBasicMaterial({ map: btex })); face.position.set(0, 2.0, 0.11); bg.add(face);
+      airport.addBoxCollider(7.5, 8.0, 2.0, 0.3);
+      airport.group.updateMatrixWorld(true);
+      { const bw = bg.getWorldPosition(new THREE.Vector3()); BOARD.x = bw.x; BOARD.z = bw.z; }
+      const drawBoard = () => {
+        bx.fillStyle = "#b8895a"; bx.fillRect(0, 0, 544, 304); bx.fillStyle = "#3b2a1a"; bx.font = "800 26px Inter,sans-serif"; bx.textAlign = "center"; bx.fillText("📋 LIEFERAUFTRÄGE", 272, 36);
+        G.jobs.forEach((j, i) => {
+          bx.save(); bx.translate(134 + (i % 2) * 276, 112 + Math.floor(i / 2) * 124); bx.rotate(i % 2 ? 0.03 : -0.03);
+          bx.fillStyle = G.job === j ? "#bbf7d0" : "#fef9c3"; bx.fillRect(-120, -55, 240, 110);
+          bx.fillStyle = "#dc2626"; bx.beginPath(); bx.arc(0, -50, 6, 0, 7); bx.fill();
+          bx.fillStyle = "#1f2937"; bx.font = "700 18px Inter,sans-serif"; bx.textAlign = "left"; bx.fillText(j.n + "× " + j.name, -108, -16); bx.fillText("→ " + j.zone.n, -108, 10);
+          bx.fillStyle = "#15803d"; bx.font = "800 24px Inter,sans-serif"; bx.fillText("€ " + j.reward, -108, 42); bx.restore();
+        });
+        btex.needsUpdate = true;
+      };
+      const bm = document.createElement("div"); bm.id = "xBoard"; document.body.appendChild(bm);
+      const setBeams = () => G.loaded.forEach((d) => { if (d.zone.beam) d.zone.beam.visible = !!G.job && G.job.zone === d.zone; });
+      const renderBoard = () => {
+        bm.innerHTML = "<div class='xp'><div class='xh'><b>📋 Notizen-Bord – Lieferaufträge</b><button data-a='x'>✕</button></div>" +
+          G.jobs.map((j, i) => "<div class='xr" + (G.job === j ? " on" : "") + "'><div>" + j.n + "× " + j.name + " → <b>" + j.zone.n + "</b><br><small>" + "Flugauftrag · " + fmtD(j.dist) + " von der Hauptinsel" + "</small></div><div class='xm'>€ " + j.reward + "</div><button data-a='" + (G.job === j ? "c" : "a") + "' data-i='" + i + "'>" + (G.job === j ? "Abbrechen" : "Annehmen") + "</button></div>").join("") +
+          "<div class='xs'>Bringe die Kisten aus dem Lagerhaus in die markierte Lieferzone. Der gelbe Lichtstrahl zeigt das Ziel.</div></div>";
+        drawBoard(); setBeams();
+      };
+      bm.addEventListener("click", (e) => {
+        const b = e.target.closest("button");
+        if (!b) { if (e.target === bm) bm.style.display = "none"; return; }
+        const a = b.dataset.a;
+        if (a === "x") bm.style.display = "none";
+        else if (a === "a") { G.job = G.jobs[+b.dataset.i]; say("Auftrag angenommen!"); renderBoard(); }
+        else if (a === "c") { G.job = null; renderBoard(); }
+      });
+      document.addEventListener("keydown", (e) => { if (e.key === "Escape") bm.style.display = "none"; });
+      const toggleBoard = () => { if (bm.style.display === "flex") bm.style.display = "none"; else { renderBoard(); bm.style.display = "flex"; } };
+      const mEl = document.createElement("div"), jEl = document.createElement("div"); mEl.className = jEl.className = "xb"; hud.appendChild(mEl); hud.appendChild(jEl);
+      drawBoard();
+      const checkJob = () => {
+        const j = G.job; if (!j) return;
+        const z = j.zone, hit = [];
+        for (const c of G.crates) {
+          if (c === G.carried || c.userData.name !== j.name) continue;
+          c.getWorldPosition(tmp);
+          if (Math.hypot(tmp.x - z.x, tmp.z - z.z) < 3.6 && Math.abs(tmp.y - z.y) < 1.6) hit.push(c);
+        }
+        j.have = Math.min(hit.length, j.n);
+        if (hit.length < j.n) return;
+        hit.slice(0, j.n).forEach((c) => {
+          if (c.parent) c.parent.remove(c);
+          G.crates.splice(G.crates.indexOf(c), 1);
+          for (const v of G.vehicles) v.load = v.load.filter((x) => x !== c);
+          addCrate(dByName[c.userData.name], Math.random() < 0.5 ? -50 + Math.random() * 6 : -30 - Math.random() * 6, 0.2, 36 + Math.random() * 9, Math.random());
+        });
+        const pay = Math.round(j.reward * (1 + 0.1 * UPS.pay)); G.money += pay; say("✅ Auftrag erledigt! +€ " + pay);
+        G.jobs[j.slot] = genJob(j.slot); G.job = null; setBeams(); drawBoard(); save();
+        if (bm.style.display === "flex") renderBoard();
+      };
+
+      const UPS = { engine: 0, eco: 0, wing: 0, gear: 0, pay: 0, lamp: 0, tank: 0, nitro: 0 };
+      const FMAX = () => 100 + 50 * UPS.tank;
+      const UPG = [
+        { k: "engine", n: "Turbo-Triebwerke", d: "+6 Höchstgeschwindigkeit und stärkere Beschleunigung pro Stufe", c: [600, 1500, 3200] },
+        { k: "nitro", n: "Nitro-Boost", d: "Im Flug N halten: Turbo-Schub (+14 / +20 / +26 Tempo), längere Dauer pro Stufe, lädt sich wieder auf – verbraucht mehr Sprit", c: [700, 1600, 3500] },
+        { k: "tank", n: "Größerer Tank", d: "+50 % Tankkapazität pro Stufe – weiter fliegen ohne Zwischenlandung", c: [400, 1000, 2200] },
+        { k: "eco", n: "Spritspar-Düsen", d: "−15 % Treibstoffverbrauch pro Stufe, mehr Reichweite", c: [500, 1200, 2600] },
+        { k: "wing", n: "Hochauftriebs-Klappen", d: "Früher abheben und engere Kurven pro Stufe", c: [450, 1100, 2400] },
+        { k: "gear", n: "Verstärktes Fahrwerk", d: "−25 % Schaden bei harten Landungen pro Stufe", c: [400, 900, 1800] },
+        { k: "pay", n: "Fracht-Lizenz", d: "+10 % Lohn für Lieferaufträge pro Stufe", c: [800, 2000, 4500] },
+        { k: "lamp", n: "Landescheinwerfer", d: "Starker Scheinwerfer an der Flugzeugnase für Nachtflüge", c: [350] }
+      ];
+      const spot = new THREE.SpotLight(0xfff2cc, 0, 170, 0.42, 0.6, 1);
+      spot.position.set(8.6, 1.4, 0); spot.target.position.set(70, -2, 0); pl.mesh.add(spot); pl.mesh.add(spot.target);
+      css.textContent += css.textContent.split("}").filter((r) => r.includes("#xBoard")).map((r) => r.replace(/#xBoard/g, "#xShop") + "}").join("") + "#xShop button:disabled{opacity:.4}";
+      const sm = document.createElement("div"); sm.id = "xShop"; document.body.appendChild(sm);
+      const planeNear = () => Math.hypot(pl.x - SHOP.x, pl.z - SHOP.z) < 75;
+      const fuelCost = () => Math.ceil((FMAX() - G.fuel) * 1.2), healCost = () => Math.ceil((100 - G.health) * 2);
+      const renderShop = () => {
+        const nr = planeNear();
+        sm.innerHTML = "<div class='xp'><div class='xh'><b>🔧 Upgrade-Garage · € " + G.money + "</b><button data-a='x'>✕</button></div>" +
+          (nr ? "" : "<div class='xs'>⚠️ Dein Flugzeug ist zu weit weg. Parke es am Wartungsplatz vor der Garage.</div>") +
+          UPG.map((u) => { const lv = UPS[u.k], cost = u.c[lv];
+            return "<div class='xr'><div><b>" + u.n + "</b> <small>Stufe " + lv + "/" + u.c.length + "</small><br><small>" + u.d + "</small></div>" +
+              (cost === undefined ? "<div class='xm'>MAX</div>" : "<div class='xm'>€ " + cost + "</div><button data-a='b' data-k='" + u.k + "'" + (G.money < cost || !nr ? " disabled" : "") + ">Kaufen</button>") + "</div>"; }).join("") +
+          "<div class='xr'><div><b>⛽ Flugzeug volltanken</b><br><small>Treibstoff " + Math.round(G.fuel) + " / " + FMAX() + "</small></div><div class='xm'>€ " + fuelCost() + "</div><button data-a='f'" + (G.fuel >= FMAX() - 0.5 || G.money < fuelCost() || !nr ? " disabled" : "") + ">Tanken</button></div>" +
+          "<div class='xr'><div><b>🩹 Erste Hilfe</b><br><small>Leben " + Math.round(G.health) + " %</small></div><div class='xm'>€ " + healCost() + "</div><button data-a='h'" + (G.health >= 99.5 || G.money < healCost() ? " disabled" : "") + ">Behandeln</button></div><div class='xs'>💾 Dein Fortschritt wird automatisch gespeichert. <button data-a='r'>Spielstand löschen</button></div></div>";
+      };
+      sm.addEventListener("click", (e) => {
+        const b = e.target.closest("button");
+        if (!b) { if (e.target === sm) sm.style.display = "none"; return; }
+        const a = b.dataset.a;
+        if (a === "x") sm.style.display = "none";
+        else if (a === "b") {
+          const u = UPG.find((x) => x.k === b.dataset.k), cost = u.c[UPS[u.k]];
+          if (cost !== undefined && G.money >= cost && planeNear()) { G.money -= cost; UPS[u.k]++; spot.intensity = UPS.lamp ? 2.4 : 0; say("✅ " + u.n + " Stufe " + UPS[u.k] + " eingebaut!"); save(); }
+        } else if (a === "f") { if (G.money >= fuelCost() && planeNear()) { G.money -= fuelCost(); G.fuel = FMAX(); say("⛽ Flugzeug voll getankt"); } }
+        else if (a === "h") { if (G.money >= healCost()) { G.money -= healCost(); G.health = 100; say("🩹 Du bist wieder fit"); } }
+        else if (a === "r") { if (confirm("Spielstand wirklich löschen und neu starten?")) { G.noSave = true; try { localStorage.removeItem(KEY); localStorage.removeItem(KEY + "_b"); } catch (e) {} location.reload(); } }
+        renderShop();
+      });
+      document.addEventListener("keydown", (e) => { if (e.key === "Escape") sm.style.display = "none"; });
+      const toggleShop = () => { if (sm.style.display === "flex") sm.style.display = "none"; else { renderShop(); sm.style.display = "flex"; } };
+
+      const nearestCrate = () => {
+        let best = null, bd = 2.7;
+        for (const c of G.crates) { c.getWorldPosition(tmp); const d = Math.hypot(tmp.x - p.x, tmp.z - p.z); if (d < bd && Math.abs(tmp.y - p.y - 0.8) < 2.6) { bd = d; best = c; } }
+        return best;
+      };
+      const drop = () => {
+        const m = G.carried; if (!m) return; G.carried = null;
+        const h = m.userData.h, fx = Math.sin(p.yaw), fz = Math.cos(p.yaw);
+        for (const v of G.vehicles) if (v.type === "truck" && near(p, v) < 5.5 && v.load.length < 4) {
+          const s = SL[v.load.length]; m.position.copy(v.g.localToWorld(new THREE.Vector3(s[0], 1.06 + h / 2, s[1]))); m.rotation.set(0, v.h, 0); v.g.attach(m); v.load.push(m); say("Ware auf der Ladefläche"); return;
+        }
+        const x = p.x + fx * 1.5, z = p.z + fz * 1.5;
+        if (ctx.inside()) { m.position.set(x, pl.y + airport.cargoFloorLocalY + h / 2, z); m.rotation.set(0, pl.yaw, 0); pl.mesh.attach(m); say("Ware im Frachtraum"); return; }
+        m.position.set(x, groundAt(x, z) + h / 2, z); m.rotation.set(0, p.yaw, 0);
+      };
+      const exitVeh = () => {
+        const v = G.driving; if (!v) return false;
+        p.x = v.x + Math.cos(v.h) * 2.9; p.z = v.z - Math.sin(v.h) * 2.9; p.y = groundAt(p.x, p.z); p.grounded = true; p.vy = 0;
+        v.col.disabled = false; v.speed = 0; G.driving = null; G.fpWas = false; return true;
+      };
+      const flames = [];
+      for (const sz of [-6.2, -3.6, 3.6, 6.2]) {
+        const fl = new THREE.Mesh(new THREE.ConeGeometry(0.42, 2.4, 8), new THREE.MeshBasicMaterial({ color: 0xffa94d, transparent: true, opacity: 0.85 }));
+        fl.rotation.z = Math.PI / 2; fl.position.set(-0.9, 3.1, sz); fl.visible = false; pl.mesh.add(fl); flames.push(fl);
+      }
+      window.addEventListener("keydown", (e) => { if (e.code === "KeyN") G.nKey = true; });
+      window.addEventListener("keyup", (e) => { if (e.code === "KeyN") G.nKey = false; });
+      window.addEventListener("blur", () => { G.nKey = false; });
+      const nbtn = document.createElement("button"); nbtn.type = "button"; nbtn.textContent = "🚀 Nitro (halten)"; nbtn.style.display = "none";
+      const nset = (v) => (e) => { e.preventDefault(); e.stopPropagation(); G.nTouch = v; };
+      ["pointerdown", "touchstart"].forEach((ev) => nbtn.addEventListener(ev, nset(true), { passive: false }));
+      ["pointerup", "pointercancel", "pointerleave", "touchend", "touchcancel"].forEach((ev) => nbtn.addEventListener(ev, nset(false), { passive: false }));
+      btns.appendChild(nbtn);
+      setInterval(() => { nbtn.style.display = UPS.nitro && pl.piloted ? "" : "none"; }, 300);
+
+      const KEY = "flughafen_inselwelt_save_v1";
+      let saveFailed = false, lastSave = 0, storageOk = true;
+      const crateData = () => G.crates.map((c) => {
+        if (c === G.carried) { const x = p.x + Math.sin(p.yaw) * 1.2, z = p.z + Math.cos(p.yaw) * 1.2; return { n: c.userData.name, par: 0, x, y: groundAt(x, z) + c.userData.h / 2, z, ry: p.yaw }; }
+        const par = c.parent === scene ? 0 : c.parent === pl.mesh ? 2 : 1;
+        return { n: c.userData.name, par, vi: par === 1 ? G.vehicles.findIndex((v) => v.g === c.parent) : -1, x: c.position.x, y: c.position.y, z: c.position.z, ry: c.rotation.y };
+      });
+      const snapshot = () => ({
+        v: 1, t: Date.now(), money: G.money, up: UPS, fuel: G.fuel, health: G.health, strength: G.strength, nitro: G.nitro, zoom: G.zoom, aux: ctx.aux(),
+        jobs: G.jobs.map((j) => ({ slot: j.slot, name: j.name, n: j.n, key: j.zone.key, dist: j.dist, reward: j.reward })), active: G.jobs.indexOf(G.job),
+        p: { x: p.x, y: p.y, z: p.z, yaw: p.yaw },
+        pl: { x: pl.x, y: pl.y, z: pl.z, yaw: pl.yaw, pitch: pl.pitch, speed: pl.speed, ramp: !!pl.rampClosed, on: !!pl.piloted },
+        veh: G.vehicles.map((v) => ({ x: v.x, z: v.z, h: v.h })), drive: G.driving ? G.vehicles.indexOf(G.driving) : -1, crates: crateData()
+      });
+      const save = () => {
+        if (G.noSave || !G.boot) return false;
+        try {
+          const str = JSON.stringify(snapshot()), old = localStorage.getItem(KEY);
+          if (old) localStorage.setItem(KEY + "_b", old);
+          localStorage.setItem(KEY, str); lastSave = Date.now(); storageOk = true; return true;
+        } catch (e) {
+          storageOk = false;
+          if (!saveFailed) { saveFailed = true; say("⚠️ Browser-Speicher gesperrt – im 💾-Menü exportieren!"); G.msgT = 8; }
+          return false;
+        }
+      };
+      const parseSave = (str) => { try { const d = JSON.parse(str); return d && d.v === 1 && d.pl && d.p ? d : null; } catch (e) { return null; } };
+      const readStore = () => { try { return parseSave(localStorage.getItem(KEY)) || parseSave(localStorage.getItem(KEY + "_b")); } catch (e) { return null; } };
+      const applyData = (d) => {
+        try {
+          if (pl.piloted) ctx.board(); if (G.driving) exitVeh(); G.carried = null;
+          G.money = d.money || 0; for (const k in UPS) UPS[k] = (d.up && d.up[k]) || 0; spot.intensity = UPS.lamp ? 2.4 : 0;
+          G.fuel = Math.min(d.fuel == null ? 60 : d.fuel, FMAX()); G.health = d.health || 100; G.strength = d.strength == null ? 100 : d.strength; G.nitro = d.nitro == null ? 100 : d.nitro; G.zoom = d.zoom || 0;
+          if (Array.isArray(d.jobs) && d.jobs.length) {
+            G.jobs = d.jobs.map((j) => { const kk = String(j.key).split(":").map(Number); return { id: jid++, slot: j.slot, name: j.name, n: j.n, zone: islandDef(kk[0], kk[1]).zone, dist: j.dist, reward: j.reward, have: 0 }; });
+            G.job = d.active >= 0 ? G.jobs[d.active] : null;
+          }
+          d.veh.forEach((s, i) => { const v = G.vehicles[i]; if (!v) return; v.x = s.x; v.z = s.z; v.h = s.h; v.speed = 0; v.g.position.set(s.x, groundAt(s.x, s.z), s.z); v.g.rotation.y = s.h; v.col.cx = s.x; v.col.cz = s.z; v.col.rotY = s.h; });
+          pl.x = d.pl.x; pl.y = d.pl.y; pl.z = d.pl.z; pl.yaw = d.pl.yaw; pl.pitch = d.pl.pitch || 0; pl.speed = d.pl.speed || 0; pl.rampClosed = !!d.pl.ramp; G.ramp = pl.rampClosed ? 1 : 0;
+          pl.mesh.position.set(pl.x, pl.y, pl.z); pl.mesh.rotation.set(0, pl.yaw, 0);
+          for (const c of G.crates) if (c.parent) c.parent.remove(c);
+          G.crates.length = 0; for (const v of G.vehicles) v.load = [];
+          d.crates.forEach((s) => {
+            const df = dByName[s.n]; if (!df) return;
+            addCrate(df, 0, 0, 0); const m = G.crates[G.crates.length - 1]; m.position.set(s.x, s.y, s.z); m.rotation.set(0, s.ry, 0);
+            if (s.par === 2) pl.mesh.add(m); else if (s.par === 1 && G.vehicles[s.vi]) { G.vehicles[s.vi].g.add(m); G.vehicles[s.vi].load.push(m); }
+          });
+          p.x = d.p.x; p.y = d.p.y; p.z = d.p.z; p.yaw = d.p.yaw; p.vy = 0; p.grounded = true;
+          refreshIslands(p.x, p.z, true);
+          if (d.drive >= 0 && G.vehicles[d.drive]) { G.driving = G.vehicles[d.drive]; G.driving.col.disabled = true; }
+          else if (d.pl.on) { p.x = pl.x; p.y = pl.y; p.z = pl.z; ctx.board(); }
+          if (d.aux) ctx.setAux(d.aux);
+          setBeams(); drawBoard(); say("💾 Spielstand geladen"); return true;
+        } catch (e) { console.warn("Spielstand konnte nicht geladen werden", e); say("⚠️ Spielstand konnte nicht geladen werden"); return false; }
+      };
+      const applySave = () => {
+        G.boot = true;
+        try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+        const d = readStore();
+        if (d) { applyData(d); return; }
+        try { localStorage.setItem(KEY + "_t", "1"); localStorage.removeItem(KEY + "_t"); }
+        catch (e) { storageOk = false; saveFailed = true; say("⚠️ Browser-Speicher gesperrt – im 💾-Menü exportieren!"); G.msgT = 8; }
+      };
+      document.addEventListener("visibilitychange", () => { if (document.hidden) save(); });
+      window.addEventListener("pagehide", save); window.addEventListener("beforeunload", save);
+
+      css.textContent += css.textContent.split("}").filter((r) => r.includes("#xBoard")).map((r) => r.replace(/#xBoard/g, "#xSave") + "}").join("");
+      const gm = document.createElement("div"); gm.id = "xSave"; document.body.appendChild(gm);
+      const enc = (str) => btoa(unescape(encodeURIComponent(str))), dec = (c) => decodeURIComponent(escape(atob(c.trim())));
+      const fmtT = (t) => t ? new Date(t).toLocaleTimeString() : "noch nie";
+      const renderSave = () => {
+        gm.innerHTML = "<div class='xp'><div class='xh'><b>💾 Spielstand</b><button data-a='x'>✕</button></div>" +
+          "<div class='xr'><div><b>Browser-Speicher: " + (storageOk ? "✅ aktiv" : "❌ gesperrt") + "</b><br><small>Zuletzt gespeichert: " + fmtT(lastSave) + " · automatisch alle 4 Sekunden</small></div><button data-a='s'>Jetzt speichern</button></div>" +
+          "<div class='xr'><div><b>Als Datei sichern</b><br><small>Lädt eine .json-Datei herunter – klappt immer, auch auf dem iPad</small></div><button data-a='e'>Exportieren</button></div>" +
+          "<div class='xr'><div><b>Aus Datei laden</b><br><small>Wähle eine exportierte .json-Datei</small></div><button data-a='i'>Importieren</button></div>" +
+          "<div class='xr'><div><b>Speicher-Code</b><br><small>Kopieren und z. B. in Notizen ablegen, später einfügen</small></div><div><button data-a='c'>Kopieren</button> <button data-a='p'>Einfügen</button></div></div>" +
+          "<div class='xr'><div><b>Neu anfangen</b><br><small>Löscht den gespeicherten Spielstand</small></div><button data-a='r'>Löschen</button></div>" +
+          "<div class='xs'>Tipp: Ist der Browser-Speicher gesperrt, starte das Spiel über „Live Server“ (VS Code) oder nutze Export/Import.</div></div>";
+      };
+      gm.addEventListener("click", (e) => {
+        const b = e.target.closest("button");
+        if (!b) { if (e.target === gm) gm.style.display = "none"; return; }
+        const a = b.dataset.a;
+        if (a === "x") { gm.style.display = "none"; return; }
+        if (a === "s") { say(save() ? "💾 Gespeichert" : "⚠️ Speichern nicht möglich"); }
+        else if (a === "e") {
+          const blob = new Blob([JSON.stringify(snapshot())], { type: "application/json" }), l = document.createElement("a");
+          l.href = URL.createObjectURL(blob); l.download = "flughafen-spielstand-" + new Date().toISOString().slice(0, 10) + ".json"; document.body.appendChild(l); l.click();
+          setTimeout(() => { URL.revokeObjectURL(l.href); l.remove(); }, 1500); say("📤 Spielstand exportiert");
+        } else if (a === "i") {
+          const inp = document.createElement("input"); inp.type = "file"; inp.accept = ".json,application/json";
+          inp.onchange = () => { const fr = new FileReader(); fr.onload = () => { const d = parseSave(fr.result); if (d && applyData(d)) { save(); gm.style.display = "none"; } else say("⚠️ Datei ist kein gültiger Spielstand"); }; if (inp.files[0]) fr.readAsText(inp.files[0]); };
+          inp.click();
+        } else if (a === "c") {
+          const code = enc(JSON.stringify(snapshot()));
+          (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(code).then(() => say("📋 Code kopiert")) : Promise.reject()).catch(() => prompt("Speicher-Code (komplett kopieren):", code));
+        } else if (a === "p") {
+          const c = prompt("Speicher-Code einfügen:");
+          if (c) { let d = null; try { d = parseSave(dec(c)); } catch (er) {} if (d && applyData(d)) { save(); gm.style.display = "none"; } else say("⚠️ Code ungültig"); }
+        } else if (a === "r") {
+          if (confirm("Spielstand wirklich löschen und neu starten?")) { G.noSave = true; try { localStorage.removeItem(KEY); localStorage.removeItem(KEY + "_b"); } catch (er) {} location.reload(); }
+        }
+        renderSave();
+      });
+      document.addEventListener("keydown", (e) => { if (e.key === "Escape") gm.style.display = "none"; });
+      const sbtn = document.createElement("button"); sbtn.type = "button"; sbtn.textContent = "💾 Spielstand";
+      sbtn.addEventListener("click", (e) => { e.stopPropagation(); if (gm.style.display === "flex") gm.style.display = "none"; else { renderSave(); gm.style.display = "flex"; } });
+      btns.appendChild(sbtn);
+
+      const api = {
+        up: UPS,
+        nitro(dt) {
+          if (!UPS.nitro || !(G.nKey || G.nTouch) || G.nitro <= 0 || G.fuel <= 0) return false;
+          G.nitro = Math.max(0, G.nitro - dt * 100 / (4 + 2 * UPS.nitro)); G.boosting = true; return true;
+        },
+        nitroPower: () => 8 + 6 * UPS.nitro,
+        get driving() { return G.driving; },
+        get fuel() { return G.fuel; }, set fuel(v) { G.fuel = v; },
+        get health() { return G.health; }, set health(v) { G.health = v; },
+        drop, exitVeh,
+        speedMul: () => G.carried ? 1 - 0.35 * G.carried.userData.w : 1,
+        groundY: gy,
+        grab() {
+          if (G.driving || pl.piloted) return;
+          if (G.carried) { drop(); return; }
+          const c = nearestCrate(); if (!c) return;
+          if (G.strength < 12) { say("Zu erschöpft – kurz ausruhen!"); return; }
+          if (c.parent !== scene) { for (const v of G.vehicles) v.load = v.load.filter((x) => x !== c); scene.attach(c); }
+          G.carried = c; say(c.userData.name + " (" + (c.userData.w >= 1 ? "schwer" : c.userData.w >= 0.5 ? "mittel" : "leicht") + ")");
+        },
+        toggleRamp() {
+          if (pl.piloted || G.driving) return;
+          if (Math.hypot(p.x - pl.x, p.z - pl.z) > 16) { say("Zu weit vom Flugzeug entfernt"); return; }
+          pl.rampClosed = !pl.rampClosed; say(pl.rampClosed ? "Ladeklappe schließt …" : "Ladeklappe öffnet …");
+        },
+        interactVeh() {
+          if (G.driving) return exitVeh();
+          if (near(p, BOARD) < 4.2) { toggleBoard(); return true; }
+          if (near(p, SHOP) < 4.8) { toggleShop(); return true; }
+          let best = null, bd = 4.8;
+          for (const v of G.vehicles) { const d = near(p, v); if (d < bd) { bd = d; best = v; } }
+          if (!best) return false;
+          drop(); G.driving = best; best.col.disabled = true; return true;
+        },
+        clampIsland(q) {
+          let bx = q.x, bz = q.z, bd = 1e9;
+          for (const d of G.isl) {
+            d.R = d.R || islandR(d.h, d.seed);
+            const ddx = q.x - d.x, ddz = q.z - d.z, rr = Math.hypot(ddx, ddz), lim = 0.86 * d.R(Math.atan2(ddz, ddx));
+            let cx = q.x, cz = q.z; if (rr > lim) { cx = d.x + ddx / rr * lim; cz = d.z + ddz / rr * lim; }
+            const dd = (cx - q.x) ** 2 + (cz - q.z) ** 2; if (dd < bd) { bd = dd; bx = cx; bz = cz; }
+          }
+          q.x = bx; q.z = bz;
+        },
+        driveUpdate(dt, thr, steer, camera) {
+          const v = G.driving; ctx.rig.root.visible = false; const h0 = v.h;
+          if (thr !== 0) v.speed += thr * 8 * dt; else v.speed *= 1 - 2.4 * dt;
+          v.speed = Math.max(-5, Math.min(v.max, v.speed));
+          v.h -= steer * 1.5 * dt * Math.max(-1, Math.min(1, v.speed / 4));
+          v.x += Math.sin(v.h) * v.speed * dt; v.z += Math.cos(v.h) * v.speed * dt;
+          const q = { x: v.x, z: v.z }; airport.resolveAirportCollisions(q, 1.7); api.clampIsland(q); v.x = q.x; v.z = q.z;
+          const y = groundAt(v.x, v.z); v.g.position.set(v.x, y, v.z); v.g.rotation.y = v.h;
+          v.col.cx = v.x; v.col.cz = v.z; v.col.rotY = v.h;
+          p.x = v.x; p.z = v.z; p.y = y; p.yaw = v.h;
+          if (ctx.fp()) {
+            const co = ctx.cam();
+            if (!G.fpWas) { co.yaw = v.h + Math.PI; co.pitch = 0.04; G.fpWas = true; }
+            else {
+              co.yaw += v.h - h0;
+              let off = co.yaw - (v.h + Math.PI);
+              while (off > Math.PI) off -= 2 * Math.PI;
+              while (off < -Math.PI) off += 2 * Math.PI;
+              co.yaw -= off * Math.min(1, dt * 0.8);
+            }
+            v.g.updateMatrixWorld(true);
+            const e = v.g.localToWorld(new THREE.Vector3(v.eye[0], v.eye[1], v.eye[2]));
+            camera.position.copy(e);
+            const cp = Math.cos(co.pitch);
+            camera.lookAt(e.x - Math.sin(co.yaw) * cp * 15, e.y - Math.sin(co.pitch) * 15, e.z - Math.cos(co.yaw) * cp * 15);
+          } else {
+            G.fpWas = false;
+            const fx = Math.sin(v.h), fz = Math.cos(v.h);
+            camera.position.lerp(new THREE.Vector3(v.x - fx * 10, y + 5, v.z - fz * 10), Math.min(1, dt * 6));
+            camera.lookAt(v.x, y + 1.6, v.z);
+          }
+        },
+        update(dt, now) {
+          if (!G.boot) applySave();
+          G.sv += dt; if (G.sv > 4) { G.sv = 0; save(); }
+          checkJob();
+          G.lt += dt; if (G.lt > 0.25) { G.lt = 0; refreshIslands(pl.piloted ? pl.x : p.x, pl.piloted ? pl.z : p.z, false); }
+          if (pl.y < 0.4 && (!pl.piloted || Math.abs(pl.speed) < 1.5) && G.fuel < FMAX()) for (const d of G.rw) if (Math.abs(pl.x - d.x) < 48 && Math.abs(pl.z - d.z) < 9) { G.fuel = Math.min(FMAX(), G.fuel + 7 * dt); if (G.msgT <= 0) say("⛽ Inseltankstelle: " + d.n); break; }
+          if (G.carried) {
+            G.strength -= G.carried.userData.w * 9 * dt;
+            if (G.strength <= 0) { G.strength = 0; drop(); say("Keine Kraft mehr – Ware fallen gelassen!"); }
+          } else G.strength = Math.min(100, G.strength + 11 * dt);
+          if (G.carried) {
+            const fp = ctx.fp();
+            G.carried.position.set(p.x + Math.sin(p.yaw) * 1.1, p.y + (fp ? 0.85 : 1.1), p.z + Math.cos(p.yaw) * 1.1); G.carried.rotation.set(0, p.yaw, 0);
+            if (pl.piloted) drop();
+          }
+          if (pl.piloted) G.fuel = Math.max(0, G.fuel - (0.12 + Math.abs(pl.speed) * 0.012) * (1 - 0.15 * UPS.eco) * (G.boosting ? 2.5 : 1) * dt);
+          if (!G.boosting) G.nitro = Math.min(100, G.nitro + 7 * dt);
+          flames.forEach((fl) => { fl.visible = G.boosting; if (G.boosting) fl.scale.set(0.85 + Math.random() * 0.3, 0.8 + Math.random() * 0.6, 0.85 + Math.random() * 0.3); });
+          G.boosting = false;
+          const near2 = !pl.piloted && near(tank, pl) < 17 && Math.abs(tank.speed) < 0.8 && (G.driving === tank || near(p, tank) < 9);
+          if (near2 && G.fuel < FMAX()) {
+            G.fuel = Math.min(FMAX(), G.fuel + 14 * dt);
+            tank.g.localToWorld(tmp.set(1.2, 1.1, -3.0)); const a = tmp.clone(), b = new THREE.Vector3(pl.x, pl.y + 2.2, pl.z);
+            const dir = b.clone().sub(a), len = dir.length(); hose.position.copy(a).addScaledVector(dir, 0.5); hose.scale.set(1, len, 1); hose.quaternion.setFromUnitVectors(UP, dir.normalize()); hose.visible = true;
+            if (G.msgT <= 0) say("⛽ Flugzeug wird betankt …");
+          } else hose.visible = false;
+          if (pl.piloted && G.fuel > 0 && G.fuel < 15 && G.msgT <= 0) say("⚠️ Treibstoff fast leer!");
+          if (pl.piloted && G.fuel <= 0 && G.msgT <= 0) say("⛽ Tank leer – Tankwagen holen!");
+          const tgt = pl.rampClosed ? 1 : 0; G.ramp += (tgt - G.ramp) * Math.min(1, dt * 2.2);
+          const A = airport, phi = A.rampSlope + G.ramp * (-Math.PI / 2 - A.rampSlope), L = A.rampLength * (1 - 0.35 * G.ramp);
+          A.rampDeck.scale.x = 1 - 0.35 * G.ramp; A.rampDeck.rotation.z = phi;
+          A.rampDeck.position.set(-6.45 - Math.cos(phi) * L / 2, A.cargoFloorLocalY - Math.sin(phi) * L / 2, 0); A.upperHatch.visible = G.ramp < 0.5;
+          if (pl.piloted) {
+            if (pl.y > 0.6) { G.wasAir = true; G.planePV = pl.vy; }
+            else if (G.wasAir && pl.y <= 0.17) { G.wasAir = false; const hit = (-G.planePV - 9) * (1 - 0.25 * UPS.gear); if (hit > 0) { G.health -= hit * 10; G.calm = 0; say("Harte Landung! -" + Math.round(hit * 10) + " Leben"); } }
+          } else G.wasAir = false;
+          if (!p.grounded && !G.driving) G.prevVy = p.vy; else { if (G.prevVy < -15) { G.health -= (-G.prevVy - 15) * 4; G.calm = 0; } G.prevVy = 0; }
+          G.calm += dt; if (G.calm > 6 && G.health > 0) G.health = Math.min(100, G.health + 2 * dt);
+          if (G.health <= 0) { say("Bewusstlos – Respawn am Startpunkt"); ctx.respawn(); }
+          if (G.msgT > 0) G.msgT -= dt;
+          let hint = "";
+          if (G.msgT > 0) hint = G.msg;
+          else if (G.driving) hint = "E: Aussteigen · WASD fahren";
+          else if (!pl.piloted) {
+            if (G.carried) hint = "F: Ablegen (nahe Transporter = auf die Ladefläche)";
+            else if (near(p, BOARD) < 4.2) hint = "E: Notizen-Bord öffnen (Lieferaufträge)";
+            else if (near(p, SHOP) < 4.8) hint = "E: Upgrade-Garage öffnen";
+            else { const c = nearestCrate(); if (c) hint = "F: Heben – " + c.userData.name; else for (const v of G.vehicles) if (near(p, v) < 4.8) hint = "E: " + v.name + " fahren"; }
+            if (!hint && Math.hypot(p.x - pl.x, p.z - pl.z) < 16) hint = "G: Ladeklappe " + (pl.rampClosed ? "öffnen" : "schließen");
+          }
+          msgEl.style.display = hint ? "block" : "none"; msgEl.textContent = hint;
+          const pc = (k, v, t) => { bars[k].f.style.width = Math.max(0, Math.min(100, v)) + "%"; bars[k].v.textContent = t || Math.round(v) + "%"; };
+          pc("health", G.health); pc("fuel", G.fuel / FMAX() * 100, Math.round(G.fuel) + " / " + FMAX()); pc("str", G.strength); bars.nitro.f.parentElement.parentElement.style.display = UPS.nitro ? "" : "none"; pc("nitro", G.nitro);
+          mEl.textContent = "💰 € " + G.money;
+          jEl.textContent = G.job ? "📦 " + G.job.have + "/" + G.job.n + "× " + G.job.name + " → " + G.job.zone.n + " · € " + G.job.reward + " · Ziel " + fmtD(Math.hypot(G.job.zone.x - (pl.piloted ? pl.x : p.x), G.job.zone.z - (pl.piloted ? pl.z : p.z))) : "📋 Kein Auftrag – Bord am Terminal";
+          if ((G.fr++ & 1) === 0) {
+            const cx0 = pl.piloted ? pl.x : p.x, cz0 = pl.piloted ? pl.z : p.z, rng = ZOOM[G.zoom], S = 170 / rng;
+            const X = (x) => 170 + (x - cx0) * S, Z = (z) => 170 + (z - cz0) * S;
+            mg.clearRect(0, 0, 340, 340); mg.fillStyle = "#0b3a5c"; mg.fillRect(0, 0, 340, 340);
+            mg.font = "700 20px Inter,system-ui,sans-serif"; mg.textAlign = "center";
+            for (const d of islandsNear(cx0, cz0, rng * 1.45).concat([MAIN])) {
+              const R = d.R || (d.R = islandR(d.h, d.seed));
+              const poly = (k, col) => { mg.beginPath(); for (let a = 0; a <= 48; a++) { const t = a / 48 * Math.PI * 2, r = R(t) * k; const px = X(d.x + Math.cos(t) * r), pz = Z(d.z + Math.sin(t) * r); if (a) mg.lineTo(px, pz); else mg.moveTo(px, pz); } mg.closePath(); mg.fillStyle = col; mg.fill(); };
+              poly(0.96, "#e6d49a"); poly(0.84, "#4d8f35");
+              if (d !== MAIN && S * 80 > 7) { mg.fillStyle = "#3f444e"; mg.fillRect(X(d.x - 40), Z(d.z) - 2, 80 * S, 4); }
+              if (S * d.h > 4.5) { mg.fillStyle = "#fff"; mg.fillText(d.n, X(d.x), Z(d.z + d.h) + 20); }
+            }
+            mg.fillStyle = "#f97316"; mg.fillRect(X(BOARD.x) - 4, Z(BOARD.z) - 4, 8, 8);
+            mg.fillStyle = "#38bdf8"; mg.fillRect(X(SHOP.x) - 4, Z(SHOP.z) - 4, 8, 8);
+            if (G.job) {
+              const zz = G.job.zone; let mx = X(zz.x), mz = Z(zz.z);
+              if (mx < 14 || mx > 326 || mz < 14 || mz > 326) { const dx = mx - 170, dz = mz - 170, m = Math.max(Math.abs(dx), Math.abs(dz)) / 150; mx = 170 + dx / m; mz = 170 + dz / m; }
+              mg.save(); mg.translate(mx, mz); mg.rotate(Math.PI / 4); mg.fillStyle = "#fde047"; mg.strokeStyle = "#000"; mg.lineWidth = 2; mg.fillRect(-8, -8, 16, 16); mg.strokeRect(-8, -8, 16, 16); mg.restore();
+            }
+            mg.fillStyle = "#fbbf24"; mg.fillRect(X(pl.x) - 4, Z(pl.z) - 4, 8, 8);
+            mg.save(); mg.translate(X(p.x), Z(p.z)); const hx = pl.piloted ? Math.cos(pl.yaw) : Math.sin(p.yaw), hz = pl.piloted ? -Math.sin(pl.yaw) : Math.cos(p.yaw);
+            mg.rotate(Math.atan2(hx, -hz)); mg.fillStyle = "#ef4444"; mg.strokeStyle = "#fff"; mg.lineWidth = 3;
+            mg.beginPath(); mg.moveTo(0, -12); mg.lineTo(8, 9); mg.lineTo(-8, 9); mg.closePath(); mg.fill(); mg.stroke(); mg.restore();
+            mg.fillStyle = "#fff"; mg.textAlign = "right"; mg.font = "700 18px Inter,system-ui,sans-serif"; mg.fillText("±" + (rng >= 1000 ? rng / 1000 + " km" : rng + " m") + " · tippen = Zoom", 334, 334);
+          }
+        }
+      };
+      say("📋 Notizen-Bord am Terminal · 🔧 Upgrade-Garage westlich der Landebahn (E drücken)"); G.msgT = 7;
+      return api;
+    }
+
+    function startMinimal3D() {
+      if (sceneStarted) return;
+      if (!window.THREE) {
+        showErrorBox("Three.js fehlt", "Die 3D-Bibliothek konnte nicht initialisiert werden.");
+        return;
+      }
+
+      const THREE = window.THREE;
+      const canvas = document.getElementById("gameCanvas");
+      if (!canvas) {
+        showErrorBox("Canvas fehlt", "Das 3D-Zeichenfeld (#gameCanvas) wurde nicht gefunden.");
+        return;
+      }
+
+      let renderer;
+      try {
+        renderer = new THREE.WebGLRenderer({
+          canvas,
+          antialias: true,
+          powerPreference: "high-performance"
+        });
+      } catch (err) {
+        showErrorBox("WebGL nicht verfügbar", err && err.message ? err.message : "WebGL-Kontext konnte nicht erstellt werden.");
+        return;
+      }
+
+      sceneStarted = true;
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight, false);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.outputEncoding = THREE.sRGBEncoding;
+
+      const scene = new THREE.Scene();
+      const skyDay = new THREE.Color(0x87c5eb);
+      const skySunset = new THREE.Color(0xf29f67);
+      const skyNight = new THREE.Color(0x0d172a);
+      scene.background = skyDay.clone();
+      scene.fog = new THREE.FogExp2(0x87c5eb, 0.0026);
+
+      const camera = new THREE.PerspectiveCamera(
+        68,
+        window.innerWidth / window.innerHeight,
+        0.1,
+        1000
+      );
+
+      const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x3b5e2b, 0.85);
+      scene.add(hemiLight);
+
+      const sunLight = new THREE.DirectionalLight(0xfff5dc, 1.35);
+      sunLight.position.set(22, 34, 18);
+      sunLight.castShadow = true;
+      sunLight.shadow.mapSize.set(1024, 1024);
+      sunLight.shadow.camera.near = 2;
+      sunLight.shadow.camera.far = 130;
+      const shadowBound = 46;
+      sunLight.shadow.camera.left = -shadowBound;
+      sunLight.shadow.camera.right = shadowBound;
+      sunLight.shadow.camera.top = shadowBound;
+      sunLight.shadow.camera.bottom = -shadowBound;
+      sunLight.shadow.bias = -0.0005;
+      scene.add(sunLight);
+
+      const moonLight = new THREE.DirectionalLight(0x7aa2f7, 0.0);
+      moonLight.position.set(-22, 26, -18);
+      scene.add(moonLight);
+
+      const worldSize = 180;
+      const groundDepth = 6.5;
+      const ground = createLowPolyGround(THREE, worldSize, groundDepth);
+      scene.add(ground.group);
+
+      const ocean = createSurroundingOcean(THREE, worldSize, -0.65);
+      scene.add(ocean.group);
+      ocean.group.children.forEach((c) => { if (c !== ocean.waterMesh) c.visible = false; });
+
+      const airport = createLowPolyAirport(THREE, 0);
+      scene.add(airport.group);
+      scene.add(airport.flyablePlane);
+
+      const playerRig = createExplorerCharacter(THREE);
+      scene.add(playerRig.root);
+
+      const player = {
+        x: 0,
+        y: 0,
+        z: 6,
+        vy: 0,
+        grounded: true,
+        yaw: Math.PI,
+        walkCycle: 0,
+        radius: 0.36
+      };
+
+      const planeState = {
+        mesh: airport.flyablePlane,
+        x: airport.flyablePlane.position.x,
+        y: airport.flyablePlane.position.y,
+        z: airport.flyablePlane.position.z,
+        yaw: airport.flyablePlane.rotation.y,
+        pitch: 0,
+        roll: 0,
+        speed: 0,
+        vy: 0,
+        piloted: false,
+        rampClosed: false
+      };
+      const groundPlaneY = 0.16;
+      const ext = buildExtras(THREE, scene, airport, {
+        player, planeState, rig: playerRig,
+        inside: () => isPlayerInsideCargoPlane(),
+        fp: () => settings.cameraMode === "fp",
+        cam: () => camOrbit,
+        respawn: () => respawn(),
+        use: () => useKey(),
+        board: () => toggleBoardPlane(),
+        aux: () => getAux(),
+        setAux: (a) => setAux(a)
+      });
+
+      const camOrbit = {
+        yaw: 0,
+        pitch: 0.05,
+        distance: 7.2,
+        minPitch: -1.15,
+        maxPitch: 1.25
+      };
+
+      const settings = {
+        cameraMode: "fp",
+        fov: 68,
+        sensitivity: 1.0,
+        timePreset: "cycle",
+        showTouch: true,
+        shadows: true
+      };
+
+      const defaultKeybinds = {
+        forward: "KeyW",
+        backward: "KeyS",
+        left: "KeyA",
+        right: "KeyD",
+        sprint: "ShiftLeft",
+        jump: "Space",
+        descend: "KeyC",
+        board: "KeyE",
+        grab: "KeyF",
+        ramp: "KeyG"
+      };
+
+      const keybindLabels = {
+        forward: "Vorwärts / Schub geben",
+        backward: "Rückwärts / Bremsen",
+        left: "Links gehen / Lenken",
+        right: "Rechts gehen / Lenken",
+        sprint: "Sprinten / Sinkflug",
+        jump: "Springen / Steigflug",
+        descend: "Sinkflug (Flugzeug)",
+        board: "Fahrzeug / Cockpit betreten & verlassen",
+        grab: "Ware heben / ablegen",
+        ramp: "Ladeklappe öffnen / schließen"
+      };
+
+      let keybinds = { ...defaultKeybinds };
+      let listeningAction = null;
+
+      function formatKeyCode(code) {
+        if (!code) return "—";
+        if (code.startsWith("Key")) return code.slice(3);
+        if (code.startsWith("Digit")) return code.slice(5);
+        if (code === "Space") return "Leertaste";
+        if (code === "ShiftLeft" || code === "ShiftRight") return "Shift";
+        if (code === "ControlLeft" || code === "ControlRight") return "Strg";
+        return code;
+      }
+
+      const settingsModal = document.getElementById("settingsModal");
+      const openSettingsBtn = document.getElementById("openSettingsBtn");
+      const closeSettingsBtn = document.getElementById("closeSettingsBtn");
+      const fpCrosshair = document.getElementById("fpCrosshair");
+      const keybindList = document.getElementById("keybindList");
+      const resetKeybindsBtn = document.getElementById("resetKeybindsBtn");
+
+      function renderKeybindList() {
+        keybindList.innerHTML = "";
+        for (const action of Object.keys(keybindLabels)) {
+          const row = document.createElement("div");
+          row.className = "setting-row";
+          const lbl = document.createElement("label");
+          lbl.textContent = keybindLabels[action];
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "keybind-btn" + (listeningAction === action ? " listening" : "");
+          btn.textContent = listeningAction === action ? "Taste drücken..." : formatKeyCode(keybinds[action]);
+          btn.addEventListener("click", () => {
+            listeningAction = action;
+            renderKeybindList();
+          });
+          row.appendChild(lbl);
+          row.appendChild(btn);
+          keybindList.appendChild(row);
+        }
+      }
+      renderKeybindList();
+
+      resetKeybindsBtn.addEventListener("click", () => {
+        keybinds = { ...defaultKeybinds };
+        listeningAction = null;
+        renderKeybindList();
+      });
+
+      openSettingsBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        settingsModal.classList.add("open");
+      });
+
+      closeSettingsBtn.addEventListener("click", () => {
+        listeningAction = null;
+        renderKeybindList();
+        settingsModal.classList.remove("open");
+      });
+
+      settingsModal.addEventListener("click", (e) => {
+        if (e.target === settingsModal) {
+          listeningAction = null;
+          renderKeybindList();
+          settingsModal.classList.remove("open");
+        }
+      });
+
+      document.querySelectorAll(".settings-tab").forEach((tabBtn) => {
+        tabBtn.addEventListener("click", () => {
+          document.querySelectorAll(".settings-tab").forEach((b) => b.classList.remove("active"));
+          document.querySelectorAll(".tab-pane").forEach((p) => p.classList.remove("active"));
+          tabBtn.classList.add("active");
+          const targetPane = document.getElementById(tabBtn.dataset.tab);
+          if (targetPane) targetPane.classList.add("active");
+        });
+      });
+
+      const optCameraMode = document.getElementById("optCameraMode");
+      const optFov = document.getElementById("optFov");
+      const valFov = document.getElementById("valFov");
+      const optSensitivity = document.getElementById("optSensitivity");
+      const valSens = document.getElementById("valSens");
+      const optTimePreset = document.getElementById("optTimePreset");
+      const optShowTouch = document.getElementById("optShowTouch");
+      const optShadows = document.getElementById("optShadows");
+
+      optCameraMode.addEventListener("change", () => {
+        settings.cameraMode = optCameraMode.value;
+        fpCrosshair.style.display = settings.cameraMode === "fp" ? "block" : "none";
+        if (settings.cameraMode === "tp" && camOrbit.pitch < 0.25) {
+          camOrbit.pitch = 0.42;
+        } else if (settings.cameraMode === "fp") {
+          camOrbit.pitch = 0.04;
+        }
+      });
+
+      optFov.addEventListener("input", () => {
+        settings.fov = Number(optFov.value);
+        valFov.textContent = `${settings.fov}°`;
+        camera.fov = settings.fov;
+        camera.updateProjectionMatrix();
+      });
+
+      optSensitivity.addEventListener("input", () => {
+        settings.sensitivity = Number(optSensitivity.value) / 10;
+        valSens.textContent = `${settings.sensitivity.toFixed(1)}x`;
+      });
+
+      optTimePreset.addEventListener("change", () => {
+        settings.timePreset = optTimePreset.value;
+      });
+
+      optShowTouch.addEventListener("change", () => {
+        settings.showTouch = optShowTouch.checked;
+        const disp = settings.showTouch ? "flex" : "none";
+        joyZone.style.display = disp;
+        sprintHint.style.display = settings.showTouch ? "block" : "none";
+      });
+
+      optShadows.addEventListener("change", () => {
+        settings.shadows = optShadows.checked;
+        renderer.shadowMap.enabled = settings.shadows;
+        sunLight.castShadow = settings.shadows;
+      });
+
+      const joyZone = document.getElementById("joystickZone");
+      const joyKnob = document.getElementById("joystickKnob");
+      const btnBoardPlane = document.getElementById("btnBoardPlane");
+      const altitudePad = document.getElementById("altitudePad");
+      const btnPitchUp = document.getElementById("btnPitchUp");
+      const btnPitchDown = document.getElementById("btnPitchDown");
+      const sprintHint = document.getElementById("sprintHint");
+      const joyMaxRadius = 40;
+
+      const touchState = {
+        moveId: null,
+        moveX: 0,
+        moveY: 0,
+        moveMagnitude: 0,
+        cameraId: null,
+        lastCamX: 0,
+        lastCamY: 0,
+        camMoved: false,
+        pitchUpHeld: false,
+        pitchDownHeld: false
+      };
+
+      const keysDown = new Set();
+
+      function focusGameSurface() {
+        try {
+          if (document.activeElement && document.activeElement !== document.body && document.activeElement !== canvas) {
+            if (document.activeElement.tagName !== "INPUT" && document.activeElement.tagName !== "SELECT") {
+              document.activeElement.blur();
+            }
+          }
+          window.focus();
+        } catch (_) {}
+      }
+
+      canvas.addEventListener("pointerdown", () => {
+        focusGameSurface();
+      });
+
+      function matchesAction(e, actionName) {
+        const bound = keybinds[actionName];
+        if (bound && e.code === bound) return true;
+        const k = (e.key || "").toLowerCase();
+        if (actionName === "forward" && (e.code === "KeyW" || e.code === "ArrowUp" || k === "w" || e.key === "ArrowUp")) return true;
+        if (actionName === "backward" && (e.code === "KeyS" || e.code === "ArrowDown" || k === "s" || e.key === "ArrowDown")) return true;
+        if (actionName === "left" && (e.code === "KeyA" || e.code === "ArrowLeft" || k === "a" || e.key === "ArrowLeft")) return true;
+        if (actionName === "right" && (e.code === "KeyD" || e.code === "ArrowRight" || k === "d" || e.key === "ArrowRight")) return true;
+        if (actionName === "sprint" && (e.code === "ShiftLeft" || e.code === "ShiftRight" || e.key === "Shift")) return true;
+        if (actionName === "jump" && (e.code === "Space" || e.key === " " || e.key === "Spacebar")) return true;
+        if (actionName === "descend" && (e.code === "KeyC" || k === "c")) return true;
+        if (actionName === "board" && (e.code === "KeyE" || k === "e")) return true;
+        if (actionName === "grab" && (e.code === "KeyF" || k === "f")) return true;
+        if (actionName === "ramp" && (e.code === "KeyG" || k === "g")) return true;
+        return false;
+      }
+
+      function triggerJump() {
+        if (planeState.piloted) return;
+        if (player.grounded) {
+          player.vy = 7.6;
+          player.grounded = false;
+        }
+      }
+
+      function isPlayerInsideCargoPlane() {
+        const dx = player.x - planeState.x;
+        const dz = player.z - planeState.z;
+        const cos = Math.cos(planeState.yaw);
+        const sin = Math.sin(planeState.yaw);
+        const lx = dx * cos - dz * sin;
+        const lz = dx * sin + dz * cos;
+        return lx >= -10.3 && lx <= 6.8 && Math.abs(lz) <= 1.75;
+      }
+
+      function getAux() {
+        return { settings: { ...settings }, keybinds: { ...keybinds }, cycle: cycleElapsed, cam: { yaw: camOrbit.yaw, pitch: camOrbit.pitch } };
+      }
+      function setAux(a) {
+        if (!a) return;
+        const st = a.settings || {}, fire = (el, ev) => el.dispatchEvent(new Event(ev));
+        if (a.keybinds) { keybinds = { ...defaultKeybinds, ...a.keybinds }; try { renderKeybindList(); } catch (e) {} }
+        if (st.cameraMode) { optCameraMode.value = st.cameraMode; fire(optCameraMode, "change"); }
+        if (st.fov) { optFov.value = st.fov; fire(optFov, "input"); }
+        if (st.sensitivity) { optSensitivity.value = Math.round(st.sensitivity * 10); fire(optSensitivity, "input"); }
+        if (st.timePreset) { optTimePreset.value = st.timePreset; fire(optTimePreset, "change"); }
+        if (typeof st.showTouch === "boolean") { optShowTouch.checked = st.showTouch; fire(optShowTouch, "change"); }
+        if (typeof st.shadows === "boolean") { optShadows.checked = st.shadows; fire(optShadows, "change"); }
+        if (typeof a.cycle === "number") cycleElapsed = a.cycle;
+        if (a.cam) { camOrbit.yaw = a.cam.yaw; camOrbit.pitch = a.cam.pitch; }
+      }
+      function useKey() {
+        if (planeState.piloted) { toggleBoardPlane(); return; }
+        if (ext.interactVeh()) return;
+        toggleBoardPlane();
+      }
+      function respawn() {
+        if (planeState.piloted) toggleBoardPlane();
+        ext.exitVeh();
+        ext.drop();
+        player.x = 0; player.z = 6; player.y = 0; player.vy = 0; player.grounded = true;
+        ext.health = 100;
+      }
+
+      function toggleBoardPlane() {
+        if (!planeState.piloted) {
+          const distToPlane = Math.hypot(player.x - planeState.x, player.z - planeState.z);
+          if ((isPlayerInsideCargoPlane() || distToPlane <= 12.5) && Math.abs(player.y - planeState.y) <= 5.0) {
+            planeState.piloted = true;
+            playerRig.root.visible = false;
+            camOrbit.yaw = 0;
+            camOrbit.pitch = 0.02;
+            btnBoardPlane.style.display = "block";
+            btnBoardPlane.textContent = "🪂 Aussteigen (" + formatKeyCode(keybinds.board) + ")";
+            btnBoardPlane.classList.add("secondary");
+            altitudePad.classList.add("visible");
+            sprintHint.textContent = "Joystick nach vorne = Vollgas zum Abheben";
+          }
+        } else {
+          planeState.piloted = false;
+          planeState.speed = 0;
+          planeState.vy = 0;
+          planeState.pitch = 0;
+          planeState.roll = 0;
+          const groundUnderPlane = airport.getWalkableGroundY(planeState.x, planeState.z);
+          planeState.y = groundUnderPlane;
+          planeState.mesh.position.set(planeState.x, planeState.y, planeState.z);
+          planeState.mesh.rotation.set(0, planeState.yaw, 0);
+
+          const cabinOffset = new THREE.Vector3(3.2, 0, 0).applyAxisAngle(
+            new THREE.Vector3(0, 1, 0),
+            planeState.yaw
+          );
+          player.x = planeState.x + cabinOffset.x;
+          player.z = planeState.z + cabinOffset.z;
+          player.y = planeState.y + airport.cargoFloorLocalY;
+          player.vy = 0;
+          player.grounded = true;
+          playerRig.root.visible = settings.cameraMode === "tp";
+
+          btnBoardPlane.textContent = "✈️ Cockpit übernehmen (" + formatKeyCode(keybinds.board) + ")";
+          btnBoardPlane.classList.remove("secondary");
+          altitudePad.classList.remove("visible");
+          sprintHint.textContent = "Joystick ganz nach außen = Sprinten";
+        }
+      }
+
+      btnBoardPlane.addEventListener("click", (e) => {
+        e.stopPropagation();
+        useKey();
+      });
+
+      const bindHoldButton = (btn, key) => {
+        btn.addEventListener("touchstart", (e) => { e.preventDefault(); touchState[key] = true; }, { passive: false });
+        btn.addEventListener("touchend", (e) => { e.preventDefault(); touchState[key] = false; }, { passive: false });
+        btn.addEventListener("touchcancel", () => { touchState[key] = false; });
+        btn.addEventListener("mousedown", () => { touchState[key] = true; });
+        btn.addEventListener("mouseup", () => { touchState[key] = false; });
+        btn.addEventListener("mouseleave", () => { touchState[key] = false; });
+      };
+      bindHoldButton(btnPitchUp, "pitchUpHeld");
+      bindHoldButton(btnPitchDown, "pitchDownHeld");
+
+      function handleKeyDown(e) {
+        if (e.__done) return;
+        e.__done = true;
+        if (listeningAction) {
+          e.preventDefault();
+          keybinds[listeningAction] = e.code || e.key;
+          listeningAction = null;
+          renderKeybindList();
+          return;
+        }
+
+        if (settingsModal.classList.contains("open")) {
+          if (e.code === "Escape" || e.key === "Escape") {
+            settingsModal.classList.remove("open");
+          }
+          return;
+        }
+
+        if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code) ||
+            [" ", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) {
+          e.preventDefault();
+        }
+
+        const token = e.code || e.key;
+        if (token) keysDown.add(token);
+        if (e.key) keysDown.add(e.key.toLowerCase());
+
+        if (matchesAction(e, "jump") && !planeState.piloted && !e.repeat) {
+          triggerJump();
+        } else if (matchesAction(e, "board") && !e.repeat) {
+          useKey();
+        } else if (matchesAction(e, "grab") && !e.repeat) {
+          ext.grab();
+        } else if (matchesAction(e, "ramp") && !e.repeat) {
+          ext.toggleRamp();
+        }
+      }
+
+      function handleKeyUp(e) {
+        const token = e.code || e.key;
+        if (token) keysDown.delete(token);
+        if (e.key) keysDown.delete(e.key.toLowerCase());
+      }
+
+      window.addEventListener("keydown", handleKeyDown, { passive: false });
+      document.addEventListener("keydown", handleKeyDown, { passive: false });
+      window.addEventListener("keyup", handleKeyUp);
+      document.addEventListener("keyup", handleKeyUp);
+
+      window.addEventListener("blur", () => {
+        keysDown.clear();
+        touchState.pitchUpHeld = false;
+        touchState.pitchDownHeld = false;
+      });
+
+      function updateJoystickVisual(dx, dy) {
+        joyKnob.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
+      }
+
+      function handleJoystickMove(clientX, clientY) {
+        const rect = joyZone.getBoundingClientRect();
+        const cx = rect.left + rect.width * 0.5;
+        const cy = rect.top + rect.height * 0.5;
+        let dx = clientX - cx;
+        let dy = clientY - cy;
+        const dist = Math.hypot(dx, dy);
+        if (dist > joyMaxRadius) {
+          dx = (dx / dist) * joyMaxRadius;
+          dy = (dy / dist) * joyMaxRadius;
+        }
+        const clampedDist = Math.min(dist, joyMaxRadius);
+        const norm = clampedDist < 5 ? 0 : clampedDist / joyMaxRadius;
+        if (norm === 0) {
+          touchState.moveX = 0;
+          touchState.moveY = 0;
+          touchState.moveMagnitude = 0;
+          updateJoystickVisual(0, 0);
+        } else {
+          touchState.moveX = dx / joyMaxRadius;
+          touchState.moveY = dy / joyMaxRadius;
+          touchState.moveMagnitude = norm;
+          updateJoystickVisual(dx, dy);
+        }
+      }
+
+      function resetJoystick() {
+        touchState.moveId = null;
+        touchState.moveX = 0;
+        touchState.moveY = 0;
+        touchState.moveMagnitude = 0;
+        updateJoystickVisual(0, 0);
+      }
+
+      joyZone.addEventListener("touchstart", (e) => {
+        e.preventDefault();
+        for (const t of e.changedTouches) {
+          if (touchState.moveId === null) {
+            touchState.moveId = t.identifier;
+            handleJoystickMove(t.clientX, t.clientY);
+            break;
+          }
+        }
+      }, { passive: false });
+
+      joyZone.addEventListener("touchmove", (e) => {
+        e.preventDefault();
+        for (const t of e.changedTouches) {
+          if (t.identifier === touchState.moveId) {
+            handleJoystickMove(t.clientX, t.clientY);
+            break;
+          }
+        }
+      }, { passive: false });
+
+      const onJoystickEnd = (e) => {
+        for (const t of e.changedTouches) {
+          if (t.identifier === touchState.moveId) {
+            resetJoystick();
+            break;
+          }
+        }
+      };
+      joyZone.addEventListener("touchend", onJoystickEnd, { passive: false });
+      joyZone.addEventListener("touchcancel", onJoystickEnd, { passive: false });
+
+      canvas.addEventListener("touchstart", (e) => {
+        e.preventDefault();
+        for (const t of e.changedTouches) {
+          if (t.identifier === touchState.moveId) continue;
+          if (t.clientX >= window.innerWidth * 0.42 && touchState.cameraId === null) {
+            touchState.cameraId = t.identifier;
+            touchState.lastCamX = t.clientX;
+            touchState.lastCamY = t.clientY;
+            touchState.camMoved = false;
+          }
+        }
+      }, { passive: false });
+
+      canvas.addEventListener("touchmove", (e) => {
+        e.preventDefault();
+        for (const t of e.changedTouches) {
+          if (t.identifier === touchState.cameraId) {
+            const dx = t.clientX - touchState.lastCamX;
+            const dy = t.clientY - touchState.lastCamY;
+            if (Math.hypot(dx, dy) > 6) {
+              touchState.camMoved = true;
+            }
+            touchState.lastCamX = t.clientX;
+            touchState.lastCamY = t.clientY;
+            camOrbit.yaw -= dx * 0.0065 * settings.sensitivity;
+            camOrbit.pitch = Math.max(
+              camOrbit.minPitch,
+              Math.min(camOrbit.maxPitch, camOrbit.pitch + dy * 0.0055 * settings.sensitivity)
+            );
+          }
+        }
+      }, { passive: false });
+
+      const onCanvasTouchEnd = (e) => {
+        for (const t of e.changedTouches) {
+          if (t.identifier === touchState.cameraId) {
+            if (!touchState.camMoved) {
+              triggerJump();
+            }
+            touchState.cameraId = null;
+            touchState.camMoved = false;
+          }
+        }
+      };
+      canvas.addEventListener("touchend", onCanvasTouchEnd, { passive: false });
+      canvas.addEventListener("touchcancel", onCanvasTouchEnd, { passive: false });
+
+      let mouseDragging = false;
+      let mouseMoved = false;
+      let lastMouseX = 0;
+      let lastMouseY = 0;
+
+      canvas.addEventListener("mousedown", (e) => {
+        if (e.button === 0) {
+          mouseDragging = true;
+          mouseMoved = false;
+          lastMouseX = e.clientX;
+          lastMouseY = e.clientY;
+        }
+      });
+
+      window.addEventListener("mousemove", (e) => {
+        if (!mouseDragging) return;
+        const dx = e.clientX - lastMouseX;
+        const dy = e.clientY - lastMouseY;
+        if (Math.hypot(dx, dy) > 4) mouseMoved = true;
+        lastMouseX = e.clientX;
+        lastMouseY = e.clientY;
+        camOrbit.yaw -= dx * 0.0048 * settings.sensitivity;
+        camOrbit.pitch = Math.max(
+          camOrbit.minPitch,
+          Math.min(camOrbit.maxPitch, camOrbit.pitch + dy * 0.0042 * settings.sensitivity)
+        );
+      });
+
+      window.addEventListener("mouseup", (e) => {
+        if (e.button === 0 && mouseDragging) {
+          if (!mouseMoved) {
+            triggerJump();
+          }
+          mouseDragging = false;
+        }
+      });
+
+      window.addEventListener("resize", () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight, false);
+      });
+
+      const CYCLE_DURATION_SEC = 300;
+      let cycleElapsed = 45;
+      const tmpSkyColor = new THREE.Color();
+
+      function updateDayNightCycle(dt) {
+        if (settings.timePreset === "cycle") {
+          cycleElapsed = (cycleElapsed + dt) % CYCLE_DURATION_SEC;
+        } else if (settings.timePreset === "day") {
+          cycleElapsed = CYCLE_DURATION_SEC * 0.25;
+        } else if (settings.timePreset === "sunset") {
+          cycleElapsed = CYCLE_DURATION_SEC * 0.49;
+        } else if (settings.timePreset === "night") {
+          cycleElapsed = CYCLE_DURATION_SEC * 0.75;
+        }
+
+        const phase = cycleElapsed / CYCLE_DURATION_SEC;
+        const angle = phase * Math.PI * 2;
+        const sunHeight = Math.sin(angle);
+
+        sunLight.position.set(
+          Math.cos(angle) * 38,
+          Math.max(-12, sunHeight * 38),
+          Math.sin(angle) * 26
+        );
+        moonLight.position.set(
+          -Math.cos(angle) * 38,
+          Math.max(-12, -sunHeight * 34),
+          -Math.sin(angle) * 26
+        );
+
+        const dayFactor = Math.max(0, Math.min(1, (sunHeight + 0.15) / 0.65));
+        const duskFactor = Math.max(0, 1 - Math.abs(sunHeight) / 0.28);
+
+        if (sunHeight >= 0) {
+          tmpSkyColor.copy(skyDay).lerp(skySunset, duskFactor * 0.65);
+        } else {
+          tmpSkyColor.copy(skyNight).lerp(skySunset, duskFactor * 0.45);
+        }
+
+        scene.background.copy(tmpSkyColor);
+        scene.fog.color.copy(tmpSkyColor);
+
+        sunLight.intensity = dayFactor * 1.4;
+        moonLight.intensity = (1 - dayFactor) * 0.55;
+        hemiLight.intensity = 0.28 + dayFactor * 0.62;
+      }
+
+      function resolveCargoPlaneInteriorAndExterior(pos, radius) {
+        const dx = pos.x - planeState.x;
+        const dz = pos.z - planeState.z;
+        const cos = Math.cos(planeState.yaw);
+        const sin = Math.sin(planeState.yaw);
+        const lx = dx * cos - dz * sin;
+        const lz = dx * sin + dz * cos;
+
+        const floorH = planeState.y + airport.cargoFloorLocalY;
+
+        if (!planeState.rampClosed && lx >= -10.3 && lx <= -6.4 && Math.abs(lz) <= 1.48) {
+          const t = Math.max(0, Math.min(1, (lx - (-10.3)) / 3.9));
+          return { onPlane: true, floorY: planeState.y + t * airport.cargoFloorLocalY };
+        }
+
+        if (lx > -6.4 && lx <= 6.35 && Math.abs(lz) <= 1.55) {
+          let clampedLx = Math.min(6.15, lx);
+          if (planeState.rampClosed) clampedLx = Math.max(-6.1, clampedLx);
+          let clampedLz = Math.max(-1.38, Math.min(1.38, lz));
+
+          if (clampedLx >= -4.8 && clampedLx <= 0.3) {
+            clampedLz = Math.max(-0.72, Math.min(0.72, clampedLz));
+          }
+
+          const wCos = Math.cos(planeState.yaw);
+          const wSin = Math.sin(planeState.yaw);
+          pos.x = planeState.x + (clampedLx * wCos + clampedLz * wSin);
+          pos.z = planeState.z + (clampedLz * wCos - clampedLx * wSin);
+          return { onPlane: true, floorY: floorH };
+        }
+
+        const exteriorParts = [
+          ...(planeState.rampClosed ? [{ cx: -6.9, cz: 0, halfW: 0.7, halfD: 2.0 }] : []),
+          { cx: 0.4, cz: 0, halfW: 6.8, halfD: 1.92 },
+          { cx: 0.5, cz: 0, halfW: 2.2, halfD: 8.6 }
+        ];
+        for (const part of exteriorParts) {
+          const relX = lx - part.cx;
+          const relZ = lz - part.cz;
+          const closestX = Math.max(-part.halfW, Math.min(part.halfW, relX));
+          const closestZ = Math.max(-part.halfD, Math.min(part.halfD, relZ));
+          const diffX = relX - closestX;
+          const diffZ = relZ - closestZ;
+          const distSq = diffX * diffX + diffZ * diffZ;
+          if (distSq < radius * radius) {
+            const d = Math.sqrt(distSq);
+            let pushX = 0;
+            let pushZ = 0;
+            if (d > 0.0001) {
+              const overlap = radius - d;
+              pushX = (diffX / d) * overlap;
+              pushZ = (diffZ / d) * overlap;
+            } else {
+              pushZ = (relZ >= 0 ? 1 : -1) * (part.halfD + radius);
+            }
+            const newLx = lx + pushX;
+            const newLz = lz + pushZ;
+            const wCos = Math.cos(planeState.yaw);
+            const wSin = Math.sin(planeState.yaw);
+            pos.x = planeState.x + (newLx * wCos + newLz * wSin);
+            pos.z = planeState.z + (newLz * wCos - newLx * wSin);
+          }
+        }
+        return { onPlane: false, floorY: null };
+      }
+
+      let lastTime = performance.now();
+
+      function loop(now) {
+        requestAnimationFrame(loop);
+
+        const dt = Math.min((now - lastTime) * 0.001, 0.05);
+        lastTime = now;
+
+        updateDayNightCycle(dt);
+
+        ocean.waterMesh.position.y = ocean.baseLevel + Math.sin(now * 0.0014) * 0.07;
+        ocean.group.scale.set(2.6, 1, 2.6);
+        ocean.group.position.set(planeState.piloted ? planeState.x : player.x, 0, planeState.piloted ? planeState.z : player.z);
+
+        let keyX = 0;
+        let keyY = 0;
+        const isActionActive = (actionName, fallbackCodes = [], fallbackKeys = []) => {
+          const bound = keybinds[actionName];
+          if (bound && keysDown.has(bound)) return true;
+          for (const c of fallbackCodes) {
+            if (keysDown.has(c)) return true;
+          }
+          for (const fk of fallbackKeys) {
+            if (keysDown.has(fk)) return true;
+          }
+          return false;
+        };
+
+        if (isActionActive("left", ["KeyA", "ArrowLeft"], ["a", "arrowleft"])) keyX -= 1;
+        if (isActionActive("right", ["KeyD", "ArrowRight"], ["d", "arrowright"])) keyX += 1;
+        if (isActionActive("forward", ["KeyW", "ArrowUp"], ["w", "arrowup"])) keyY -= 1;
+        if (isActionActive("backward", ["KeyS", "ArrowDown"], ["s", "arrowdown"])) keyY += 1;
+        const keyLen = Math.hypot(keyX, keyY);
+        if (keyLen > 1) {
+          keyX /= keyLen;
+          keyY /= keyLen;
+        }
+
+        const inputX = touchState.moveMagnitude > 0.01 ? touchState.moveX : keyX;
+        const inputZ = touchState.moveMagnitude > 0.01 ? touchState.moveY : keyY;
+        const inputMag = touchState.moveMagnitude > 0.01 ? touchState.moveMagnitude : Math.min(1, keyLen);
+
+        if (planeState.piloted) {
+          const throttleInput = -inputZ;
+          const turnInput = -inputX;
+          const climbInput =
+            (touchState.pitchUpHeld || isActionActive("jump", ["Space"], [" "]) ? 1 : 0) -
+            (touchState.pitchDownHeld || isActionActive("descend", ["KeyC"], ["c"]) || isActionActive("sprint", ["ShiftLeft", "ShiftRight"], ["shift"]) ? 1 : 0);
+          const inAir = planeState.y > groundPlaneY + 0.25;
+          const nb = ext.nitro(dt);
+          if (ext.fuel > 0) planeState.speed += (throttleInput * (7 + ext.up.engine * 1.8) + (nb ? ext.nitroPower() * 0.7 : 0)) * dt;
+          else planeState.speed *= (1 - (inAir ? 0.6 : 0.8) * dt);
+          if (throttleInput === 0) planeState.speed *= (1 - 0.2 * dt);
+          { const cap = 40 + ext.up.engine * 6 + (nb ? ext.nitroPower() : 0); planeState.speed = planeState.speed > cap ? Math.max(cap, planeState.speed - 14 * dt) : Math.max(-4, planeState.speed); }
+          const turnRate = (1 + ext.up.wing * 0.18) * (inAir ? 1.15 : 0.85) * Math.min(1, Math.abs(planeState.speed) / 6 + 0.25);
+          planeState.yaw += turnInput * turnRate * dt;
+
+          const forwardX = Math.cos(planeState.yaw);
+          const forwardZ = -Math.sin(planeState.yaw);
+          planeState.x += forwardX * planeState.speed * dt;
+          planeState.z += forwardZ * planeState.speed * dt;
+
+          const liftSpeed = 12.0 - ext.up.wing * 1.2;
+          let targetVy = 0;
+          if (climbInput > 0 && planeState.speed >= liftSpeed) {
+            targetVy = 12.0 * climbInput;
+          } else if (climbInput < 0 && inAir) {
+            targetVy = 12.0 * climbInput;
+          } else if (inAir && planeState.speed < liftSpeed) {
+            targetVy = -6.5;
+          }
+
+          planeState.vy += (targetVy - planeState.vy) * Math.min(1, dt * 4.5);
+          planeState.y += planeState.vy * dt;
+
+          planeState.y = Math.min(85, planeState.y);
+          if (planeState.y <= groundPlaneY) {
+            planeState.y = groundPlaneY;
+            if (planeState.vy < 0) planeState.vy = 0;
+          }
+
+          const targetPitch = inAir ? Math.max(-0.35, Math.min(0.38, planeState.vy * 0.032)) : 0;
+          const targetRoll = inAir ? turnInput * 0.42 : 0;
+          planeState.pitch += (targetPitch - planeState.pitch) * Math.min(1, dt * 6);
+          planeState.roll += (targetRoll - planeState.roll) * Math.min(1, dt * 6);
+
+          const flyLimit = 1e9;
+          planeState.x = Math.max(-flyLimit, Math.min(flyLimit, planeState.x));
+          planeState.z = Math.max(-flyLimit, Math.min(flyLimit, planeState.z));
+
+          planeState.mesh.position.set(planeState.x, planeState.y, planeState.z);
+          planeState.mesh.rotation.order = "YXZ";
+          planeState.mesh.rotation.y = planeState.yaw;
+          planeState.mesh.rotation.z = planeState.pitch;
+          planeState.mesh.rotation.x = -planeState.roll;
+
+          player.x = planeState.x;
+          player.y = planeState.y + airport.cargoFloorLocalY;
+          player.z = planeState.z;
+
+          if (settings.cameraMode === "fp") {
+            const seatLocal = new THREE.Vector3(5.2, airport.cargoFloorLocalY + 1.25, -0.72);
+            seatLocal.applyEuler(planeState.mesh.rotation);
+            camera.position.set(
+              planeState.x + seatLocal.x,
+              planeState.y + seatLocal.y,
+              planeState.z + seatLocal.z
+            );
+
+            const lookForward = new THREE.Vector3(
+              Math.cos(camOrbit.yaw) * Math.cos(camOrbit.pitch),
+              -Math.sin(camOrbit.pitch),
+              -Math.sin(camOrbit.yaw) * Math.cos(camOrbit.pitch)
+            );
+            lookForward.applyEuler(planeState.mesh.rotation);
+            camera.lookAt(
+              camera.position.x + lookForward.x * 20,
+              camera.position.y + lookForward.y * 20,
+              camera.position.z + lookForward.z * 20
+            );
+          } else {
+            const planeCamYaw = planeState.yaw + Math.PI * 0.5 + camOrbit.yaw;
+            const planeCamDist = 21.0;
+            const horizDist = Math.cos(camOrbit.pitch) * planeCamDist;
+            const vertDist = Math.sin(camOrbit.pitch) * planeCamDist;
+            const targetX = planeState.x + Math.sin(planeCamYaw) * horizDist;
+            const targetZ = planeState.z + Math.cos(planeCamYaw) * horizDist;
+            const targetY = Math.max(planeState.y + 2.5, planeState.y + 3.2 + vertDist);
+
+            camera.position.lerp(new THREE.Vector3(targetX, targetY, targetZ), Math.min(1, dt * 8));
+            camera.lookAt(planeState.x, planeState.y + 2.6, planeState.z);
+          }
+        } else if (ext.driving) {
+          ext.driveUpdate(dt, -inputZ, inputX, camera);
+        } else {
+          const forwardX = -Math.sin(camOrbit.yaw);
+          const forwardZ = -Math.cos(camOrbit.yaw);
+          const rightX = Math.cos(camOrbit.yaw);
+          const rightZ = -Math.sin(camOrbit.yaw);
+
+          let moveX = rightX * inputX + forwardX * (-inputZ);
+          let moveZ = rightZ * inputX + forwardZ * (-inputZ);
+          const moveLen = Math.hypot(moveX, moveZ);
+
+          const keySprinting = isActionActive("sprint", ["ShiftLeft", "ShiftRight"], ["shift"]) && moveLen > 0.01;
+          const isSprinting = (inputMag >= 0.88 && moveLen > 0.01) || keySprinting;
+          const walkSpeed = (isSprinting ? 8.6 : 4.8) * ext.speedMul();
+
+          if (moveLen > 0.001) {
+            moveX /= moveLen;
+            moveZ /= moveLen;
+            const stepSpeed = walkSpeed * Math.min(1, inputMag);
+            player.x += moveX * stepSpeed * dt;
+            player.z += moveZ * stepSpeed * dt;
+
+            const targetYaw = settings.cameraMode === "fp"
+              ? camOrbit.yaw + Math.PI
+              : Math.atan2(moveX, moveZ);
+            let diff = targetYaw - player.yaw;
+            while (diff > Math.PI) diff -= Math.PI * 2;
+            while (diff < -Math.PI) diff += Math.PI * 2;
+            player.yaw += diff * Math.min(1, dt * 14);
+
+            player.walkCycle += dt * (isSprinting ? 14.5 : 9.5) * Math.max(0.45, inputMag);
+          } else {
+            if (settings.cameraMode === "fp") {
+              player.yaw = camOrbit.yaw + Math.PI;
+            }
+            player.walkCycle = 0;
+          }
+
+          ext.clampIsland(player);
+
+          for (const stone of ground.stoneColliders) {
+            const dx = player.x - stone.x;
+            const dz = player.z - stone.z;
+            const dist = Math.hypot(dx, dz);
+            const minDist = player.radius + stone.r;
+            if (dist < minDist) {
+              if (dist > 0.0001) {
+                const push = minDist - dist;
+                player.x += (dx / dist) * push;
+                player.z += (dz / dist) * push;
+              } else {
+                player.x += minDist;
+              }
+            }
+          }
+
+          airport.resolveAirportCollisions(player, player.radius);
+
+          const planeCheck = resolveCargoPlaneInteriorAndExterior(player, player.radius);
+
+          const distToPlane = Math.hypot(player.x - planeState.x, player.z - planeState.z);
+          if (planeCheck.onPlane || distToPlane <= 12.5) {
+            btnBoardPlane.style.display = "block";
+            btnBoardPlane.textContent = "✈️ Cockpit übernehmen (" + formatKeyCode(keybinds.board) + ")";
+          } else {
+            btnBoardPlane.style.display = "none";
+          }
+
+          ext.clampIsland(player);
+
+          const groundYAtPos = planeCheck.onPlane
+            ? planeCheck.floorY
+            : Math.max(airport.getWalkableGroundY(player.x, player.z), ext.groundY(player.x, player.z));
+          const gravity = -21.5;
+
+          if (player.grounded) {
+            player.y = groundYAtPos;
+            player.vy = 0;
+          } else {
+            player.vy += gravity * dt;
+            player.y += player.vy * dt;
+            if (player.y <= groundYAtPos) {
+              player.y = groundYAtPos;
+              player.vy = 0;
+              player.grounded = true;
+            }
+          }
+
+          const airLift = player.grounded ? 0 : Math.min(0.28, Math.max(-0.18, player.vy * 0.035));
+          const swing = moveLen > 0.01 ? Math.sin(player.walkCycle) * 0.62 : 0;
+          const bob = moveLen > 0.01 && player.grounded ? Math.abs(Math.cos(player.walkCycle)) * 0.045 : 0;
+
+          playerRig.root.visible = settings.cameraMode === "tp";
+          playerRig.root.position.set(player.x, player.y, player.z);
+          playerRig.root.rotation.y = player.yaw;
+          playerRig.bodyPivot.position.y = bob + airLift;
+          playerRig.leftLeg.rotation.x = player.grounded ? swing : 0.35;
+          playerRig.rightLeg.rotation.x = player.grounded ? -swing : -0.25;
+          playerRig.leftArm.rotation.x = player.grounded ? -swing * 0.72 : -0.45;
+          playerRig.rightArm.rotation.x = player.grounded ? swing * 0.72 : -0.45;
+
+          if (settings.cameraMode === "fp") {
+            const eyeY = player.y + 1.64 + bob * 0.65;
+            camera.position.set(player.x, eyeY, player.z);
+
+            const lookDirX = -Math.sin(camOrbit.yaw) * Math.cos(camOrbit.pitch);
+            const lookDirY = -Math.sin(camOrbit.pitch);
+            const lookDirZ = -Math.cos(camOrbit.yaw) * Math.cos(camOrbit.pitch);
+            camera.lookAt(
+              player.x + lookDirX * 15,
+              eyeY + lookDirY * 15,
+              player.z + lookDirZ * 15
+            );
+          } else {
+            const horizDist = Math.cos(camOrbit.pitch) * camOrbit.distance;
+            const vertDist = Math.sin(camOrbit.pitch) * camOrbit.distance;
+            const targetX = player.x + Math.sin(camOrbit.yaw) * horizDist;
+            const targetZ = player.z + Math.cos(camOrbit.yaw) * horizDist;
+            const targetY = Math.max(player.y + 0.8, player.y + 1.2 + vertDist);
+
+            camera.position.lerp(new THREE.Vector3(targetX, targetY, targetZ), Math.min(1, dt * 12));
+            camera.lookAt(player.x, player.y + 1.15, player.z);
+          }
+        }
+
+        const windTime = now * 0.002;
+        for (const tuft of ground.grassTufts) {
+          tuft.group.rotation.z = Math.sin(windTime + tuft.phase) * tuft.amp;
+          tuft.group.rotation.x = Math.cos(windTime * 0.8 + tuft.phase) * tuft.amp * 0.7;
+        }
+
+        sunLight.target.position.set(player.x, player.y, player.z);
+        sunLight.target.updateMatrixWorld();
+        sunLight.position.set(
+          player.x + Math.cos(cycleElapsed / CYCLE_DURATION_SEC * Math.PI * 2) * 28,
+          player.y + Math.max(8, Math.sin(cycleElapsed / CYCLE_DURATION_SEC * Math.PI * 2) * 32),
+          player.z + Math.sin(cycleElapsed / CYCLE_DURATION_SEC * Math.PI * 2) * 24
+        );
+
+        ext.update(dt, now);
+        renderer.render(scene, camera);
+      }
+
+      requestAnimationFrame(loop);
+    }
+
+    function loadThreeAndStart() {
+      if (window.THREE) {
+        startMinimal3D();
+        return;
+      }
+
+      const cdns = [
+        "https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js",
+        "https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"
+      ];
+
+      let idx = 0;
+      function tryNextCdn() {
+        if (sceneStarted || window.THREE) {
+          startMinimal3D();
+          return;
+        }
+        if (idx >= cdns.length) {
+          showErrorBox(
+            "Three.js konnte nicht geladen werden",
+            "Bitte prüfe deine Internetverbindung oder ob externe Skripte im Browser blockiert sind."
+          );
+          return;
+        }
+        const script = document.createElement("script");
+        script.src = cdns[idx++];
+        script.async = true;
+        script.onload = () => startMinimal3D();
+        script.onerror = () => tryNextCdn();
+        document.head.appendChild(script);
+      }
+
+      tryNextCdn();
+    }
+
+    if (document.readyState === "loading") {
+      window.addEventListener("DOMContentLoaded", loadThreeAndStart, { once: true });
+    } else {
+      loadThreeAndStart();
+    }
+  </script>
+</body>
+</html>
