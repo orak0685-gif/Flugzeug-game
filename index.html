@@ -24,14 +24,6 @@
       touch-action: none;
     }
 
-    body.pseudo-fullscreen {
-      position: fixed !important;
-      inset: 0 !important;
-      width: 100vw !important;
-      height: 100vh !important;
-      z-index: 9990 !important;
-    }
-
     #gameCanvas {
       display: block;
       width: 100%;
@@ -39,28 +31,23 @@
       touch-action: none;
     }
 
-    /* Vollbild-Button oben rechts neben Einstellungen */
-    .fullscreen-trigger-btn {
+    /* Kleiner Steuerungshinweis oben links */
+    .hint {
       position: fixed;
       top: 14px;
-      right: 148px;
-      z-index: 9995;
-      padding: 10px 13px;
-      border-radius: 12px;
-      background: rgba(15, 23, 42, 0.82);
-      border: 1px solid rgba(255, 255, 255, 0.22);
-      color: #f8fafc;
-      font-family: inherit;
-      font-size: 13px;
-      font-weight: 700;
-      cursor: pointer;
+      left: 14px;
+      z-index: 10;
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #e2e8f0;
+      font-size: 12px;
+      letter-spacing: 0.01em;
+      pointer-events: none;
       backdrop-filter: blur(8px);
       -webkit-backdrop-filter: blur(8px);
-      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.4);
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      touch-action: manipulation;
+      max-width: calc(100vw - 28px);
     }
 
     /* Einstellungs-Button oben rechts & Einstellungsmenü */
@@ -381,7 +368,6 @@
 </head>
 <body>
   <div id="fpCrosshair" class="fp-crosshair"></div>
-  <button id="fullscreenBtn" class="fullscreen-trigger-btn" type="button">⛶ Vollbild</button>
   <button id="openSettingsBtn" class="settings-trigger-btn" type="button">⚙️ Einstellungen</button>
 
   <!-- Einstellungsmenü mit eigenem Info-Tab, Tastenbelegung & Welt-Optionen -->
@@ -469,7 +455,7 @@
           </div>
         </div>
 
-        <!-- TAB 3: INFO & HILFE -->
+        <!-- TAB 3: INFO & HILFE (alle oberen Infos gesammelt unter eigenem Punkt) -->
         <div id="tabInfo" class="tab-pane">
           <div class="info-card">
             <strong>📱 iPad / Touch-Steuerung:</strong><br />
@@ -512,79 +498,7 @@
   <canvas id="gameCanvas"></canvas>
 
   <script>
-    (function setupFullscreenBtn() {
-      const fsBtn = document.getElementById("fullscreenBtn");
-      if (!fsBtn) return;
-
-      let pseudoFullscreen = false;
-
-      const isRealFullscreen = () =>
-        !!(document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement);
-
-      const syncFsLabel = () => {
-        const active = isRealFullscreen() || pseudoFullscreen;
-        fsBtn.textContent = active ? "✕ Vollbild aus" : "⛶ Vollbild";
-      };
-
-      const togglePseudoFullscreen = (forceState) => {
-        pseudoFullscreen = typeof forceState === "boolean" ? forceState : !pseudoFullscreen;
-        document.body.classList.toggle("pseudo-fullscreen", pseudoFullscreen);
-        window.dispatchEvent(new Event("resize"));
-        syncFsLabel();
-      };
-
-      const handleFsToggle = async (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-
-        if (isRealFullscreen()) {
-          try {
-            if (document.exitFullscreen) await document.exitFullscreen();
-            else if (document.webkitExitFullscreen) await document.webkitExitFullscreen();
-            else if (document.msExitFullscreen) await document.msExitFullscreen();
-          } catch (_) {}
-          togglePseudoFullscreen(false);
-          return;
-        }
-
-        if (pseudoFullscreen) {
-          togglePseudoFullscreen(false);
-          return;
-        }
-
-        const el = document.documentElement;
-        const req = el.requestFullscreen || el.webkitRequestFullscreen || el.msRequestFullscreen;
-
-        if (!req) {
-          togglePseudoFullscreen(true);
-          return;
-        }
-
-        try {
-          const res = req.call(el);
-          if (res && typeof res.then === "function") {
-            await res;
-          }
-          setTimeout(() => {
-            if (!isRealFullscreen()) {
-              togglePseudoFullscreen(true);
-            } else {
-              syncFsLabel();
-            }
-          }, 120);
-        } catch (_) {
-          togglePseudoFullscreen(true);
-        }
-      };
-
-      fsBtn.addEventListener("click", handleFsToggle);
-      fsBtn.addEventListener("touchend", handleFsToggle, { passive: false });
-
-      document.addEventListener("fullscreenchange", syncFsLabel);
-      document.addEventListener("webkitfullscreenchange", syncFsLabel);
-      document.addEventListener("MSFullscreenChange", syncFsLabel);
-    })();
-
+    // Zeigt Fehler sauber an, falls Three.js oder WebGL blockiert wird
     function showErrorBox(title, detail) {
       let box = document.getElementById("errorOverlay");
       if (!box) {
@@ -626,6 +540,7 @@
 
     let sceneStarted = false;
 
+    // Deterministischer Zufallsgenerator für Steine und Grasbüschel
     function mulberry32(seed) {
       let a = seed >>> 0;
       return function () {
@@ -637,6 +552,7 @@
       };
     }
 
+    // Baut den Charakter im Stil der Low-Poly-Vorlage (Fischerhut, blaue Sonnenbrille, Bart, Kapuzenweste, Cargohose)
     function createExplorerCharacter(THREE) {
       const root = new THREE.Group();
 
@@ -660,12 +576,14 @@
       const bodyPivot = new THREE.Group();
       root.add(bodyPivot);
 
+      // Torso & Unterhemd
       const torso = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.64, 0.32), matShirt);
       torso.position.set(0, 1.06, 0);
       torso.castShadow = true;
       torso.receiveShadow = true;
       bodyPivot.add(torso);
 
+      // Olivgrüne Kapuzenweste mit dunklem Saum & Reißverschlussleiste
       const vestMain = new THREE.Mesh(new THREE.BoxGeometry(0.57, 0.56, 0.35), matVestOlive);
       vestMain.position.set(0, 1.1, 0);
       vestMain.castShadow = true;
@@ -680,12 +598,14 @@
       zipperPlacket.position.set(0, 1.08, 0.005);
       bodyPivot.add(zipperPlacket);
 
+      // Kapuze im Nacken
       const hood = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.34, 0.24), matVestDark);
       hood.position.set(0, 1.28, -0.2);
       hood.rotation.x = -0.25;
       hood.castShadow = true;
       bodyPivot.add(hood);
 
+      // Kopf-Gruppe
       const headGroup = new THREE.Group();
       headGroup.position.set(0, 1.42, 0.02);
       bodyPivot.add(headGroup);
@@ -696,6 +616,7 @@
       headMesh.receiveShadow = true;
       headGroup.add(headMesh);
 
+      // Bartansatz um Mund und Kinn
       const beardBottom = new THREE.Mesh(new THREE.BoxGeometry(0.435, 0.13, 0.415), matBeard);
       beardBottom.position.set(0, 0.065, 0.005);
       beardBottom.castShadow = true;
@@ -705,6 +626,7 @@
       mustache.position.set(0, 0.15, 0.205);
       headGroup.add(mustache);
 
+      // Augen (Blickrichtung ist +Z)
       const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.065, 0.03), matEye);
       eyeL.position.set(-0.1, 0.24, 0.202);
       headGroup.add(eyeL);
@@ -713,6 +635,7 @@
       eyeR.position.set(0.1, 0.24, 0.202);
       headGroup.add(eyeR);
 
+      // Haare unter dem Hut
       const hairBack = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.28, 0.16), matHair);
       hairBack.position.set(0, 0.26, -0.15);
       hairBack.castShadow = true;
@@ -722,6 +645,7 @@
       hairFringe.position.set(0, 0.35, 0.16);
       headGroup.add(hairFringe);
 
+      // Fischerhut + Band + blaue Sonnenbrille obenauf
       const hatBrim = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.48, 0.06, 8), matHat);
       hatBrim.position.set(0, 0.42, 0);
       hatBrim.castShadow = true;
@@ -753,6 +677,7 @@
       lensR.position.set(0.095, 0, 0.004);
       glassesGroup.add(lensR);
 
+      // Arme mit dunklen Handschuhen
       function createArm(side) {
         const armPivot = new THREE.Group();
         armPivot.position.set(side * 0.35, 1.32, 0);
@@ -780,6 +705,7 @@
       bodyPivot.add(leftArm);
       bodyPivot.add(rightArm);
 
+      // Beine mit Cargotaschen & Sneakers
       function createLeg(side) {
         const legPivot = new THREE.Group();
         legPivot.position.set(side * 0.15, 0.76, 0);
@@ -820,6 +746,10 @@
       return { root, bodyPivot, leftArm, rightArm, leftLeg, rightLeg };
     }
 
+    // Baut den grünen Low-Poly-Bodenblock mit brauner Erdschicht, Steinen (inkl. Hitboxen) und Grasbüscheln
+    // Optional: Adresse eines Formular-Dienstes (z. B. Formspree / Google-Apps-Script), damit Wünsche bei dir ankommen.
+    // Leer lassen = Wünsche bleiben nur auf dem Gerät des Spielers (Export per 📋-Button).
+    const WISH_URL = "";
     const MAIN_H = 108, MAIN_SEED = 1.7;
     function islandR(h, seed) {
       return (t) => {
@@ -828,7 +758,7 @@
         return h * sq * (1 + 0.04 * Math.sin(3 * t + seed) + 0.025 * Math.sin(5 * t + seed * 2.1) + 0.015 * Math.sin(9 * t + seed * 3.7));
       };
     }
-
+    // Abgerundete Insel: Gras, Sandstrand, Flachwasser, Felsen darunter, Schaumkranz
     function createRoundIsland(THREE, h, seed) {
       const R = islandR(h, seed), rand = mulberry32(Math.floor(seed * 1000) + 7);
       const S = 72, N = 18, rings = [];
@@ -879,6 +809,7 @@
       const topY = 0;
       const mainR = islandR(MAIN_H, MAIN_SEED);
 
+      // Facettierte grüne Oberseite
       const topSegs = 44;
       const topGeo = new THREE.PlaneGeometry(worldSize, worldSize, topSegs, topSegs);
       topGeo.rotateX(-Math.PI / 2);
@@ -928,6 +859,7 @@
       topMesh.receiveShadow = true;
       group.add(createRoundIsland(THREE, MAIN_H, MAIN_SEED));
 
+      // Braune Erdschicht unter dem Gras
       const dirtGeo = new THREE.BoxGeometry(worldSize, depth, worldSize, 28, 8, 28);
       const dPos = dirtGeo.attributes.position;
       for (let i = 0; i < dPos.count; i++) {
@@ -954,7 +886,9 @@
       dirtMesh.position.set(0, -depth * 0.5 - 0.08, 0);
       dirtMesh.castShadow = true;
       dirtMesh.receiveShadow = true;
+      // (Erdschicht steckt jetzt in der runden Insel)
 
+      // Graue Low-Poly-Steine mit Hitboxen auf dem Boden
       const stoneMat = new THREE.MeshStandardMaterial({
         color: 0x7b818a,
         roughness: 0.85,
@@ -966,6 +900,7 @@
       for (let i = 0; i < 24; i++) {
         let sx = (rand() - 0.5) * (worldSize - 10);
         let sz = (rand() - 0.5) * (worldSize - 10);
+        // Spawn-Bereich und Flughafen-Bereich frei halten
         if (Math.hypot(sx, sz) < 5.0) {
           sx += sx >= 0 ? 6.5 : -6.5;
         }
@@ -973,7 +908,7 @@
           sx -= 34;
         }
         if (Math.hypot(sx, sz) > 0.8 * mainR(Math.atan2(sz, sx))) continue;
-        if ((sx > -68 && sx < -32 && sz > -60 && sz < -10) || (sx > -58 && sx < -22 && sz > 3 && sz < 56)) continue;
+        if ((sx > -68 && sx < -32 && sz > -60 && sz < -10) || (sx > -58 && sx < -22 && sz > 3 && sz < 56)) continue; // Werkstatt- und Logistikbereich frei halten
 
         const scale = 0.35 + rand() * 0.65;
         const sGeo = new THREE.DodecahedronGeometry(scale, 0);
@@ -985,6 +920,7 @@
         stone.receiveShadow = true;
         group.add(stone);
 
+        // Hitbox-Radius für den Stein speichern
         stoneColliders.push({
           x: sx,
           z: sz,
@@ -992,6 +928,22 @@
         });
       }
 
+      // Steine in der braunen Erdschicht (optisch wie im Bild)
+      for (let i = 0; i < 0; i++) {
+        const side = Math.floor(rand() * 4);
+        const along = (rand() - 0.5) * (worldSize - 4);
+        const yOff = -(0.6 + rand() * (depth - 1.2));
+        const r = 0.22 + rand() * 0.32;
+        const eStone = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), stoneMat);
+        if (side === 0) eStone.position.set(along, yOff, half - 0.05);
+        else if (side === 1) eStone.position.set(along, yOff, -half + 0.05);
+        else if (side === 2) eStone.position.set(half - 0.05, yOff, along);
+        else eStone.position.set(-half + 0.05, yOff, along);
+        eStone.rotation.set(rand() * 3, rand() * 3, rand() * 3);
+        group.add(eStone);
+      }
+
+      // Spitzzulaufende Low-Poly-Grasbüschel
       const bladeMat = new THREE.MeshStandardMaterial({
         color: 0x5da13b,
         roughness: 0.78,
@@ -1004,7 +956,9 @@
       for (let i = 0; i < 110; i++) {
         const gx = (rand() - 0.5) * (worldSize - 6);
         const gz = (rand() - 0.5) * (worldSize - 6);
+        // Nicht mitten im vergrößerten Flughafen-Vorfeld wachsen lassen
         if (gx > -2 && gx < 42 && gz > -34 && gz < 4) continue;
+        // Nicht auf der Frachtlandebahn wachsen lassen
         if (gx > -58 && gx < 66 && gz > -56 && gz < -26) continue;
         if (Math.hypot(gx, gz) > 0.84 * mainR(Math.atan2(gz, gx))) continue;
 
@@ -1040,6 +994,7 @@
       return { group, grassTufts, stoneColliders };
     }
 
+    // Erstellt den Ozean rund um die Insel
     function createSurroundingOcean(THREE, islandSize, waterLevel = -0.65) {
       const oceanGroup = new THREE.Group();
       const oceanSize = 950;
@@ -1058,6 +1013,7 @@
       waterMesh.receiveShadow = true;
       oceanGroup.add(waterMesh);
 
+      // Hellerer Küsten-Schaumring direkt um die Insel
       const half = islandSize * 0.5;
       const foamMat = new THREE.MeshStandardMaterial({
         color: 0xbae6fd,
@@ -1087,6 +1043,7 @@
       return { group: oceanGroup, waterMesh, baseLevel: waterLevel };
     }
 
+    // Baut den vergrößerten Low-Poly-Flughafen mit Frachtlandebahn & begehbarem Frachtflugzeug (inkl. Frachtraum & Cockpit)
     function createLowPolyAirport(THREE, groundY = 0) {
       const airport = new THREE.Group();
       airport.position.set(18, groundY, -16);
@@ -1143,16 +1100,19 @@
         });
       };
 
+      // Vergrößertes Vorfeld / Asphaltfläche
       const apron = new THREE.Mesh(new THREE.BoxGeometry(40, 0.16, 28), flatMat(0x5c626d, 0.9));
       apron.position.set(2, 0.08, 2);
       apron.receiveShadow = true;
       airport.add(apron);
 
+      // Verbreiterter Gehweg vor dem Terminal
       const sidewalk = new THREE.Mesh(new THREE.BoxGeometry(27, 0.2, 4.0), flatMat(0x9aa0a8, 0.85));
       sidewalk.position.set(-2.5, 0.1, 7.6);
       sidewalk.receiveShadow = true;
       airport.add(sidewalk);
 
+      // Zebrastreifen
       const stripeMat = flatMat(0xe5e7eb, 0.8);
       for (let i = -4; i <= 4; i++) {
         const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.18, 2.5), stripeMat);
@@ -1161,6 +1121,7 @@
         airport.add(stripe);
       }
 
+      // Vergrößerter begehbarer Terminal-Boden (25 x 9.6)
       const floorTopY = 0.22;
       const termFloor = new THREE.Mesh(new THREE.BoxGeometry(25.0, floorTopY, 9.6), flatMat(0xb8bcc2, 0.75));
       termFloor.position.set(-2.5, floorTopY * 0.5, 0.5);
@@ -1170,6 +1131,7 @@
       const wallMat = flatMat(0x6b7280, 0.75, 0.15);
       const trimMat = flatMat(0x4b5563, 0.7, 0.2);
 
+      // Rückwand
       const backWall = new THREE.Mesh(new THREE.BoxGeometry(25.0, 5.8, 0.45), wallMat);
       backWall.position.set(-2.5, floorTopY + 2.9, -4.1);
       backWall.castShadow = true;
@@ -1177,18 +1139,21 @@
       airport.add(backWall);
       addBoxCollider(-2.5, -4.1, 12.6, 0.35);
 
+      // Linke Seitenwand
       const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.45, 5.8, 9.6), wallMat);
       leftWall.position.set(-14.8, floorTopY + 2.9, 0.5);
       leftWall.castShadow = true;
       airport.add(leftWall);
       addBoxCollider(-14.8, 0.5, 0.35, 4.85);
 
+      // Rechte Seitenwand
       const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.45, 5.8, 9.6), wallMat);
       rightWall.position.set(9.8, floorTopY + 2.9, 0.5);
       rightWall.castShadow = true;
       airport.add(rightWall);
       addBoxCollider(9.8, 0.5, 0.35, 4.85);
 
+      // Vorderwand mit großem offenem Eingang (x von -6.6 bis -1.0 offen)
       const frontLeftWall = new THREE.Mesh(new THREE.BoxGeometry(8.2, 5.4, 0.45), glassMat);
       frontLeftWall.position.set(-10.7, floorTopY + 2.7, 5.1);
       frontLeftWall.castShadow = true;
@@ -1201,6 +1166,7 @@
       airport.add(frontRightWall);
       addBoxCollider(4.4, 5.1, 5.45, 0.35);
 
+      // Türsturz & Dach
       const lintel = new THREE.Mesh(new THREE.BoxGeometry(6.0, 1.3, 0.55), trimMat);
       lintel.position.set(-3.8, floorTopY + 4.85, 5.1);
       airport.add(lintel);
@@ -1210,11 +1176,13 @@
       roof.castShadow = true;
       airport.add(roof);
 
+      // Großer Baldachin über dem Haupteingang
       const canopy = new THREE.Mesh(new THREE.BoxGeometry(8.2, 0.36, 4.0), flatMat(0x7c828d, 0.75));
       canopy.position.set(-3.8, floorTopY + 3.2, 6.6);
       canopy.castShadow = true;
       airport.add(canopy);
 
+      // 4 Vordach-Säulen
       const pillarPositions = [
         [-7.5, 8.2],
         [-0.1, 8.2],
@@ -1229,6 +1197,7 @@
         addCircleCollider(px, pz, 0.34);
       }
 
+      // Check-In-Schalter & Wartebereich im großen Terminal
       const deskMesh = new THREE.Mesh(new THREE.BoxGeometry(6.5, 1.05, 1.2), flatMat(0x334155, 0.7));
       deskMesh.position.set(3.2, floorTopY + 0.52, -1.8);
       deskMesh.castShadow = true;
@@ -1239,6 +1208,7 @@
       warmStrip.position.set(3.2, floorTopY + 2.6, -3.75);
       airport.add(warmStrip);
 
+      // "AIRPORT"-Schild
       const signCanvas = document.createElement("canvas");
       signCanvas.width = 512;
       signCanvas.height = 128;
@@ -1289,6 +1259,7 @@
       signBoard.castShadow = true;
       airport.add(signBoard);
 
+      // Kontrollturm (Tower) – noch imposanter für den größeren Flughafen
       const towerGroup = new THREE.Group();
       towerGroup.position.set(13.2, 0, -3.5);
       airport.add(towerGroup);
@@ -1314,6 +1285,7 @@
       towerGroup.add(towerRoof);
       addCircleCollider(13.2, -3.5, 2.05);
 
+      // Fluggastbrücke & geparktes Kurzstreckenflugzeug am Gate
       const bridge = new THREE.Mesh(new THREE.BoxGeometry(5.6, 1.35, 1.45), flatMat(0x9ca3af, 0.75));
       bridge.position.set(12.2, 2.5, 3.2);
       bridge.rotation.y = 0.22;
@@ -1352,6 +1324,9 @@
 
       addBoxCollider(18.5, 4.8, 6.2, 4.8);
 
+      // =========================================================================
+      // FRACHTLANDEBAHN MIT SCHILD, RANDLICHTERN & BEGEHBAREM FRACHTFLUGZEUG
+      // =========================================================================
       const runwayGroup = new THREE.Group();
       runwayGroup.position.set(-22, 0, -25);
       airport.add(runwayGroup);
@@ -1360,6 +1335,7 @@
       const runwayDepth = 15.0;
       const runwayHeight = 0.16;
 
+      // Dunkler Asphalt der Frachtlandebahn
       const runwayDeck = new THREE.Mesh(
         new THREE.BoxGeometry(runwayWidth, runwayHeight, runwayDepth),
         flatMat(0x3f444e, 0.92, 0.04)
@@ -1368,6 +1344,7 @@
       runwayDeck.receiveShadow = true;
       runwayGroup.add(runwayDeck);
 
+      // 3D-Schild "FRACHTLANDEBAHN" neben der Bahn
       const cargoSignCanvas = document.createElement("canvas");
       cargoSignCanvas.width = 640;
       cargoSignCanvas.height = 128;
@@ -1400,6 +1377,7 @@
       }
       addBoxCollider(-50, -16.0, 3.5, 0.35);
 
+      // Weiße Außenlinien & gestrichelte Mittellinie
       const lineMat = flatMat(0xf1f5f9, 0.78);
       for (const sideZ of [-runwayDepth * 0.5 + 0.65, runwayDepth * 0.5 - 0.65]) {
         const edgeLine = new THREE.Mesh(
@@ -1421,6 +1399,7 @@
         runwayGroup.add(centerDash);
       }
 
+      // Gelb leuchtende Landebahn-Befeuerung entlang beider Seiten
       const beaconMat = new THREE.MeshStandardMaterial({
         color: 0xfef08a,
         emissive: 0xf59e0b,
@@ -1442,6 +1421,7 @@
         }
       }
 
+      // Gelber Gabelstapler & Frachtpaletten neben der Frachtlandebahn (wie im Bild)
       const forklift = new THREE.Group();
       forklift.position.set(-48, 0.16, -15.6);
       forklift.rotation.y = 0.45;
@@ -1468,6 +1448,9 @@
       forklift.add(forkPallet);
       addCircleCollider(-48, -15.6, 1.25);
 
+      // =========================================================================
+      // BEGEHBARES LOW-POLY-FRACHTFLUGZEUG MIT HECKRAMPE, FRACHTRAUM & COCKPIT
+      // =========================================================================
       const cargoPlane = new THREE.Group();
       const planeStartLocal = new THREE.Vector3(-42, runwayHeight, -25);
       const planeStartWorld = planeStartLocal.clone().applyAxisAngle(
@@ -1481,6 +1464,7 @@
       const cpBlueMat = flatMat(0x2d5da8, 0.58, 0.2);
       const cpInteriorMat = flatMat(0x475569, 0.82, 0.15);
       const cpFloorMat = flatMat(0x334155, 0.78, 0.2);
+      const cpWindowMat = flatMat(0x38bdf8, 0.2, 0.55);
       const cpDarkMat = flatMat(0x1f2937, 0.85, 0.15);
       const crateTanMat = flatMat(0xc49a6c, 0.82);
       const crateGreenMat = flatMat(0x5b7a44, 0.82);
@@ -1488,11 +1472,13 @@
 
       const cargoFloorLocalY = 1.25;
 
+      // Begehbarer Frachtraumboden (x von -6.5 bis +6.2, z von -1.65 bis +1.65)
       const interiorFloor = new THREE.Mesh(new THREE.BoxGeometry(12.8, 0.24, 3.4), cpFloorMat);
       interiorFloor.position.set(-0.1, cargoFloorLocalY - 0.12, 0);
       interiorFloor.receiveShadow = true;
       cargoPlane.add(interiorFloor);
 
+      // Gelbe Führungsschienen am Boden im Frachtraum (wie auf dem Bild)
       for (const railZ of [-1.15, 0, 1.15]) {
         const rail = new THREE.Mesh(
           new THREE.BoxGeometry(12.2, 0.03, 0.16),
@@ -1502,6 +1488,7 @@
         cargoPlane.add(rail);
       }
 
+      // Heruntergelassene Heckrampe (x von -10.2 bis -6.5, steigt von 0 auf 1.25 an)
       const rampLength = 3.9;
       const rampSlope = Math.atan2(cargoFloorLocalY, rampLength);
       const rampDeck = new THREE.Mesh(new THREE.BoxGeometry(rampLength, 0.2, 3.1), cpFloorMat);
@@ -1511,12 +1498,14 @@
       rampDeck.receiveShadow = true;
       cargoPlane.add(rampDeck);
 
+      // Hochgeklappte obere Heckklappe über der Rampe
       const upperHatch = new THREE.Mesh(new THREE.BoxGeometry(3.5, 0.22, 3.1), cpBodyMat);
       upperHatch.position.set(-8.1, cargoFloorLocalY + 2.45, 0);
       upperHatch.rotation.z = 0.24;
       upperHatch.castShadow = true;
       cargoPlane.add(upperHatch);
 
+      // Außenhülle & Innenwände links/rechts (begehbarer Tunnel)
       for (const side of [-1, 1]) {
         const sideWall = new THREE.Mesh(new THREE.BoxGeometry(12.8, 2.45, 0.28), cpBodyMat);
         sideWall.position.set(-0.1, cargoFloorLocalY + 1.22, side * 1.72);
@@ -1524,10 +1513,12 @@
         sideWall.receiveShadow = true;
         cargoPlane.add(sideWall);
 
+        // Blauer Außenstreifen
         const blueBand = new THREE.Mesh(new THREE.BoxGeometry(12.6, 0.52, 0.06), cpBlueMat);
         blueBand.position.set(-0.1, cargoFloorLocalY + 0.55, side * 1.87);
         cargoPlane.add(blueBand);
 
+        // Warme Decken-Lichtleisten im Frachtraum
         for (let lx = -4.5; lx <= 3.5; lx += 2.6) {
           const lightBar = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.12, 0.14), warmGlowMat);
           lightBar.position.set(lx, cargoFloorLocalY + 2.15, side * 1.48);
@@ -1535,11 +1526,13 @@
         }
       }
 
+      // Gewölbtes Dach des Frachtflugzeugs
       const hullRoof = new THREE.Mesh(new THREE.BoxGeometry(12.8, 0.35, 3.6), cpBodyMat);
       hullRoof.position.set(-0.1, cargoFloorLocalY + 2.55, 0);
       hullRoof.castShadow = true;
       cargoPlane.add(hullRoof);
 
+      // Frachtkisten links & rechts im Frachtraum (Durchgang in der Mitte bleibt frei!)
       const crateConfigs = [
         [-4.2, -1.18, 1.15, 0.95, 0.85, crateTanMat],
         [-2.5, -1.18, 1.05, 0.85, 0.82, crateBlueMat],
@@ -1556,6 +1549,7 @@
         cargoPlane.add(crate);
       }
 
+      // Crew-Bereich & Durchgang zum Cockpit (x von +1.5 bis +4.2)
       const crewTable = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.68, 0.72), flatMat(0x94a3b8, 0.7));
       crewTable.position.set(2.3, cargoFloorLocalY + 0.34, 1.12);
       cargoPlane.add(crewTable);
@@ -1567,6 +1561,7 @@
       worldMapScreen.position.set(2.3, cargoFloorLocalY + 1.35, 1.54);
       cargoPlane.add(worldMapScreen);
 
+      // Begehbares Cockpit vorne (+X: x von +4.2 bis +7.2) mit Pilotensitzen, Instrumenten & Panoramascheiben
       const cockpitNose = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.35, 3.1), cpBodyMat);
       cockpitNose.position.set(7.4, cargoFloorLocalY + 0.55, 0);
       cockpitNose.castShadow = true;
@@ -1575,9 +1570,9 @@
       const cockpitRoof = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.25, 2.9), cpBodyMat);
       cockpitRoof.position.set(6.9, cargoFloorLocalY + 2.42, 0);
       cockpitRoof.rotation.z = -0.18;
-      cockpitRoof.castShadow = true;
       cargoPlane.add(cockpitRoof);
 
+      // Cockpit-Armaturenbrett mit leuchtenden Flug-Displays (wie oben rechts auf deinem Bild)
       const dashConsole = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.95, 2.65), cpDarkMat);
       dashConsole.position.set(6.3, cargoFloorLocalY + 0.48, 0);
       cargoPlane.add(dashConsole);
@@ -1616,10 +1611,12 @@
         hr.position.set(4.58, cargoFloorLocalY + 1.3, hz); cargoPlane.add(hr);
       }
 
+      // Mittelkonsole mit Schubhebeln
       const throttlePedestal = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.65, 0.48), cpDarkMat);
       throttlePedestal.position.set(5.55, cargoFloorLocalY + 0.32, 0);
       cargoPlane.add(throttlePedestal);
 
+      // Pilotensitz & Co-Pilotensitz
       for (const seatZ of [-0.72, 0.72]) {
         const seatBase = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.45, 0.56), cpInteriorMat);
         seatBase.position.set(4.85, cargoFloorLocalY + 0.22, seatZ);
@@ -1630,11 +1627,13 @@
         cargoPlane.add(seatBack);
       }
 
+      // Cockpit-Frontscheiben (transparent für freie First-Person-Sicht aus dem Cockpit!)
       const frontWindshield = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.05, 2.65), glassMat);
       frontWindshield.position.set(6.45, cargoFloorLocalY + 1.55, 0);
       frontWindshield.rotation.z = -0.34;
       cargoPlane.add(frontWindshield);
 
+      // Hohes Doppelleitwerk / Heckflosse mit weißem Flugzeug-Symbol
       const tailCanvas = document.createElement("canvas");
       tailCanvas.width = 256;
       tailCanvas.height = 256;
@@ -1685,6 +1684,7 @@
       cpHorizTail.castShadow = true;
       cargoPlane.add(cpHorizTail);
 
+      // Große Hochdecker-Tragflächen & 4 Fracht-Turbinen
       for (const side of [-1, 1]) {
         const mainWing = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.3, 7.6), cpBodyMat);
         mainWing.position.set(0.5, cargoFloorLocalY + 2.45, side * 5.2);
@@ -1706,6 +1706,7 @@
         }
       }
 
+      // Robustes Frachtflugzeug-Fahrwerk (damit die Heckrampe tief auf den Boden reicht)
       for (const wz of [-0.3, 0.3]) {
         const nWheel = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.24, 10), cpDarkMat);
         nWheel.rotation.x = Math.PI / 2;
@@ -1723,6 +1724,7 @@
         }
       }
 
+      // Gelbes Taxi vorne links
       const taxiGroup = new THREE.Group();
       taxiGroup.position.set(-12.2, 0.16, 11.2);
       taxiGroup.rotation.y = 0.08;
@@ -1754,6 +1756,7 @@
       }
       addBoxCollider(-12.2, 11.2, 0.95, 1.75);
 
+      // Gepäckwagen auf dem Vorfeld
       const tugGroup = new THREE.Group();
       tugGroup.position.set(9.8, 0.16, 6.4);
       airport.add(tugGroup);
@@ -1764,6 +1767,7 @@
       tugGroup.add(tugBody);
       addBoxCollider(9.8, 6.4, 0.85, 1.25);
 
+      // Bank und Pflanzkübel am Gehweg
       const bench = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.45, 0.65), flatMat(0xb47b44, 0.82));
       bench.position.set(-0.4, 0.42, 5.5);
       bench.castShadow = true;
@@ -1788,6 +1792,7 @@
         addCircleCollider(bx, bz, 0.68);
       }
 
+      // Low-Poly-Bäume neben dem Flughafen
       const treePositions = [
         [-12.5, 8.8, 1.35],
         [-12.2, 4.2, 1.15],
@@ -1812,6 +1817,7 @@
         addCircleCollider(tx, tz, 0.55 * sc);
       }
 
+      // Liefert die begehbare Bodenhöhe an einer Weltposition (x, z) zurück
       function getWalkableGroundY(worldX, worldZ) {
         const dx = worldX - airport.position.x;
         const dz = worldZ - airport.position.z;
@@ -1820,18 +1826,22 @@
         const lx = dx * cos - dz * sin;
         const lz = dx * sin + dz * cos;
 
+        // Innerhalb des großen Terminalgebäudes auf den begehbaren Innenboden stellen
         if (lx >= -14.5 && lx <= 9.5 && lz >= -3.8 && lz <= 4.8) {
           return groundY + floorTopY;
         }
+        // Auf Gehweg / Vorfeld
         if (lx >= -15.5 && lx <= 21.5 && lz > 4.8 && lz <= 15.5) {
           return groundY + 0.16;
         }
+        // Auf der Frachtlandebahn
         if (lx >= -90.0 && lx <= 46.0 && lz >= -32.5 && lz <= -17.5) {
           return groundY + runwayHeight;
         }
         return groundY;
       }
 
+      // Begrenzt den Spieler an den Flughafen-Kollidern
       function resolveAirportCollisions(pos, radius) {
         for (const col of colliders) {
           if (col.disabled) continue;
@@ -1910,7 +1920,7 @@
       const cols = airport.colliders;
       const wallBox = (x, z, hw, hd, rotY = 0) => { const c = { type: "box", cx: x, cz: z, halfW: hw, halfD: hd, rotY }; cols.push(c); return c; };
       const circ = (x, z, r) => cols.push({ type: "circle", cx: x, cz: z, r });
-      const G = { carried: null, strength: 100, health: 100, fuel: 60, driving: null, crates: [], vehicles: [], isl: [{ x: 0, z: 0, h: MAIN_H, seed: MAIN_SEED, n: "Heimatinsel" }], rw: [], zones: [], loaded: [], zoom: 0, lt: 0, nitro: 100, boosting: false, nKey: false, nTouch: false, sv: 0, boot: false, jobs: [], job: null, money: 0, ramp: 0, msg: "", msgT: 0, prevVy: 0, planePV: 0, wasAir: false, calm: 0, fr: 0 };
+      const G = { carried: null, strength: 100, health: 100, fuel: 60, driving: null, crates: [], vehicles: [], isl: [{ x: 0, z: 0, h: MAIN_H, seed: MAIN_SEED, n: "Heimatinsel" }], rw: [], zones: [], loaded: [], zoom: 0, lt: 0, nitro: 100, boosting: false, nKey: false, nTouch: false, sv: 0, boot: false, tut: 0, tutShown: null, tutM0: 0, tutT: null, tutTxt: null, boardSeen: false, rsT: 3, jobT: 150, jobs: [], job: null, money: 0, ramp: 0, msg: "", msgT: 0, prevVy: 0, planePV: 0, wasAir: false, calm: 0, fr: 0 };
       const white = M(0xf1f5f9, 0.6), blue = M(0x2d5da8), yel = M(0xeab308, 0.6), dark = M(0x1f2937), gray = M(0x6b7280), asph = M(0x4b515c, 0.92), orange = M(0xea580c, 0.7);
       const glass = new THREE.MeshStandardMaterial({ color: 0x3b6998, roughness: 0.2, metalness: 0.5, transparent: true, opacity: 0.6, flatShading: true });
       const lampM = EM(0xfff3c4, 0xffb84a), amber = EM(0xfbbf24, 0xf59e0b);
@@ -1930,6 +1940,7 @@
       };
       const groundAt = (x, z) => Math.max(airport.getWalkableGroundY(x, z), gy(x, z));
 
+      // ---------- Logistikhof mit Garage und Lagerhaus ----------
       box(scene, 28, 0.2, 45, asph, -40, 0.1, 29.5, false);
       const shed = (cx, cz, w, d, h, door, mat, label, ow = 8) => {
         const g = new THREE.Group(); scene.add(g);
@@ -1947,6 +1958,7 @@
       shed(-40, 14, 14, 10, 5, "s", M(0x7b8794), "GARAGE");
       shed(-40, 42, 24, 16, 6, "n", M(0x8a8f98), "LAGERHAUS");
 
+      // Waren im Lager
       const defs = [
         { n: "Schwere Stahlkiste", w: 1, s: [1.1, 0.9, 0.9], m: M(0x3b4a5c, 0.6, 0.3) },
         { n: "Frachtkiste", w: 0.6, s: [1.0, 1.0, 1.0], m: M(0xc49a6c, 0.82) },
@@ -1971,6 +1983,7 @@
         [1.3, 2.7].forEach((yy, j) => { addCrate(defs[(k + j) % 4], x - 1.2, yy + 0.075, 48.8); addCrate(defs[(k + j + 2) % 4], x + 1.2, yy + 0.075, 48.8); });
       });
 
+      // ---------- Zaun, Pylonen, Laternen ----------
       const fenceM = new THREE.MeshStandardMaterial({ color: 0x9ca3af, transparent: true, opacity: 0.35, side: THREE.DoubleSide });
       const fence = (x1, z1, x2, z2) => {
         const L = Math.hypot(x2 - x1, z2 - z1), cx = (x1 + x2) / 2, cz = (z1 + z2) / 2, ax = Math.abs(x2 - x1) > Math.abs(z2 - z1);
@@ -1982,6 +1995,7 @@
       const cone = (g, x, z) => { const c = new THREE.Group(); c.position.set(x, 0, z); cyl(c, 0.04, 0.3, 0.75, orange, 0, 0.375, 0, 0, 0, 8); cyl(c, 0.2, 0.24, 0.12, white, 0, 0.4, 0, 0, 0, 8); g.add(c); };
       [[-46, 21], [-34, 21], [-31, 12], [-49, 30], [-30, 30], [-44, 33], [-36, 33]].forEach(([x, z]) => { cone(scene, x, z); circ(x, z, 0.3); });
       [[6, 13.4], [12, 13.4], [-3, 13.4], [17, 13.4]].forEach(([x, z]) => cone(airport.group, x, z));
+      // ---------- Upgrade-Garage fuer das Flugzeug ----------
       shed(-50, -24, 22, 16, 6, "n", M(0x5f6b7a), "UPGRADES", 12);
       const SHOP = { x: -50, z: -17.8 };
       {
@@ -2006,6 +2020,7 @@
       airport.addBoxCollider(3, 16.2, 18.7, 0.15);
       cyl(airport.group, 0.05, 0.07, 3, dark, 13.2, 15.2, -3.5); cyl(airport.group, 0.05, 0.05, 1.5, M(0xdc2626), 14.0, 14.6, -3.5);
 
+      // ---------- Fahrzeuge ----------
       const wheel = (g, x, y, z, r = 0.5) => cyl(g, r, r, 0.42, dark, x, y, z, 0, Math.PI / 2, 12);
       const cabin = (g, x, y, z) => {
         box(g, 1.8, 0.3, 0.45, dark, 0, y, z);
@@ -2062,6 +2077,7 @@
         return { n: name, x: w.x, z: w.z, y: w.y, beam };
       };
 
+      // ---------- Unendliche Inselwelt (prozedural, je weiter weg desto groesser die Abstaende) ----------
       const hash = (a, b, c = 0) => { let h = Math.imul(a, 374761393) ^ Math.imul(b, 668265263) ^ Math.imul(c, 1274126177); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
       const RING = (k) => 300 * Math.pow(k, 1.5), NK = (k) => 3 + k;
       const NA = ["Nord", "Süd", "Palm", "Fels", "Korall", "Möwen", "Sturm", "Nebel", "Sonnen", "Mond", "Adler", "Perlen", "Wal", "Kiefern", "Sand", "Eis", "Raben", "Lagunen"];
@@ -2121,8 +2137,9 @@
       const ZOOM = [600, 1800, 6000];
       refreshIslands(0, 0, true);
 
+      // ---------- HUD: Leisten, Minimap, Buttons ----------
       const css = document.createElement("style");
-      css.textContent = "#xHud{position:fixed;left:14px;top:14px;z-index:12;width:190px;display:flex;flex-direction:column;gap:6px;pointer-events:none;font:700 11px Inter,system-ui,sans-serif;color:#f1f5f9}" +
+      css.textContent = "#xHud{position:fixed;left:14px;top:58px;z-index:12;width:190px;display:flex;flex-direction:column;gap:6px;pointer-events:none;font:700 11px Inter,system-ui,sans-serif;color:#f1f5f9}" +
         ".xb{background:rgba(15,23,42,.75);border:1px solid rgba(255,255,255,.15);border-radius:9px;padding:4px 7px}.xt{height:8px;border-radius:5px;background:rgba(255,255,255,.14);margin-top:3px;overflow:hidden}.xf{height:100%;width:100%;border-radius:5px}" +
         "#xMap{position:fixed;right:14px;top:62px;z-index:12;width:170px;height:170px;border-radius:14px;border:2px solid rgba(255,255,255,.35);background:#0b3a5c;pointer-events:none}" +
         "#xMsg{position:fixed;left:50%;bottom:150px;transform:translateX(-50%);z-index:12;padding:7px 14px;border-radius:12px;background:rgba(15,23,42,.82);color:#f8fafc;font:700 13px Inter,system-ui,sans-serif;pointer-events:none;display:none;text-align:center;max-width:90vw}" +
@@ -2154,15 +2171,20 @@
       document.body.appendChild(btns);
       const say = (t) => { G.msg = t; G.msgT = 2.4; };
 
+      // ---------- Notizen-Bord mit Lieferauftraegen ----------
       const BOARD = { x: 0, z: 0 };
       const dByName = {}; defs.forEach((d) => { dByName[d.n] = d; });
       let jid = 1;
       const fmtD = (m) => m >= 1000 ? (m / 1000).toFixed(1) + " km" : Math.round(m) + " m";
-      const genJob = (slot) => {
+      const genJob0 = (slot) => {
         const d0 = defs[Math.floor(Math.random() * 4)], k = slot < 2 ? 1 : 2 + Math.floor(Math.random() * 2);
         const isl = islandDef(k, Math.floor(Math.random() * NK(k))), dist = Math.hypot(isl.x, isl.z), n = 2 + Math.floor(Math.random() * 3);
         const base = d0.w >= 1 ? 160 : d0.w >= 0.5 ? 120 : 80;
         return { id: jid++, slot, name: d0.n, n, zone: isl.zone, dist, reward: Math.round(n * (base + dist * 0.25) / 10) * 10, have: 0 };
+      };
+      const genJob = (slot) => {
+        let j; for (let t = 0; t < 8; t++) { j = genJob0(slot); if (!G.jobs.some((o) => o.name === j.name && o.zone === j.zone)) break; }
+        return j;
       };
       for (let i = 0; i < 4; i++) G.jobs.push(genJob(i));
       const bg = new THREE.Group(); bg.position.set(7.5, 0.2, 8.0); airport.group.add(bg);
@@ -2190,7 +2212,7 @@
       const renderBoard = () => {
         bm.innerHTML = "<div class='xp'><div class='xh'><b>📋 Notizen-Bord – Lieferaufträge</b><button data-a='x'>✕</button></div>" +
           G.jobs.map((j, i) => "<div class='xr" + (G.job === j ? " on" : "") + "'><div>" + j.n + "× " + j.name + " → <b>" + j.zone.n + "</b><br><small>" + "Flugauftrag · " + fmtD(j.dist) + " von der Hauptinsel" + "</small></div><div class='xm'>€ " + j.reward + "</div><button data-a='" + (G.job === j ? "c" : "a") + "' data-i='" + i + "'>" + (G.job === j ? "Abbrechen" : "Annehmen") + "</button></div>").join("") +
-          "<div class='xs'>Bringe die Kisten aus dem Lagerhaus in die markierte Lieferzone. Der gelbe Lichtstrahl zeigt das Ziel.</div></div>";
+          "<div class='xs'>Bringe die Kisten aus dem Lagerhaus in die markierte Lieferzone. Der gelbe Lichtstrahl zeigt das Ziel.<br>🔄 Neue Aufträge erscheinen automatisch – nächster in <b id='xJT'></b></div></div>";
         drawBoard(); setBeams();
       };
       bm.addEventListener("click", (e) => {
@@ -2202,7 +2224,7 @@
         else if (a === "c") { G.job = null; renderBoard(); }
       });
       document.addEventListener("keydown", (e) => { if (e.key === "Escape") bm.style.display = "none"; });
-      const toggleBoard = () => { if (bm.style.display === "flex") bm.style.display = "none"; else { renderBoard(); bm.style.display = "flex"; } };
+      const toggleBoard = () => { if (bm.style.display === "flex") bm.style.display = "none"; else { renderBoard(); bm.style.display = "flex"; G.boardSeen = true; } };
       const mEl = document.createElement("div"), jEl = document.createElement("div"); mEl.className = jEl.className = "xb"; hud.appendChild(mEl); hud.appendChild(jEl);
       drawBoard();
       const checkJob = () => {
@@ -2219,13 +2241,13 @@
           if (c.parent) c.parent.remove(c);
           G.crates.splice(G.crates.indexOf(c), 1);
           for (const v of G.vehicles) v.load = v.load.filter((x) => x !== c);
-          addCrate(dByName[c.userData.name], Math.random() < 0.5 ? -50 + Math.random() * 6 : -30 - Math.random() * 6, 0.2, 36 + Math.random() * 9, Math.random());
         });
         const pay = Math.round(j.reward * (1 + 0.1 * UPS.pay)); G.money += pay; say("✅ Auftrag erledigt! +€ " + pay);
         G.jobs[j.slot] = genJob(j.slot); G.job = null; setBeams(); drawBoard(); save();
         if (bm.style.display === "flex") renderBoard();
       };
 
+      // ---------- Upgrade-Shop ----------
       const UPS = { engine: 0, eco: 0, wing: 0, gear: 0, pay: 0, lamp: 0, tank: 0, nitro: 0 };
       const FMAX = () => 100 + 50 * UPS.tank;
       const UPG = [
@@ -2270,6 +2292,7 @@
       document.addEventListener("keydown", (e) => { if (e.key === "Escape") sm.style.display = "none"; });
       const toggleShop = () => { if (sm.style.display === "flex") sm.style.display = "none"; else { renderShop(); sm.style.display = "flex"; } };
 
+      // ---------- Aktionen ----------
       const nearestCrate = () => {
         let best = null, bd = 2.7;
         for (const c of G.crates) { c.getWorldPosition(tmp); const d = Math.hypot(tmp.x - p.x, tmp.z - p.z); if (d < bd && Math.abs(tmp.y - p.y - 0.8) < 2.6) { bd = d; best = c; } }
@@ -2290,6 +2313,7 @@
         p.x = v.x + Math.cos(v.h) * 2.9; p.z = v.z - Math.sin(v.h) * 2.9; p.y = groundAt(p.x, p.z); p.grounded = true; p.vy = 0;
         v.col.disabled = false; v.speed = 0; G.driving = null; G.fpWas = false; return true;
       };
+      // ---------- Nitro-Effekte & Steuerung ----------
       const flames = [];
       for (const sz of [-6.2, -3.6, 3.6, 6.2]) {
         const fl = new THREE.Mesh(new THREE.ConeGeometry(0.42, 2.4, 8), new THREE.MeshBasicMaterial({ color: 0xffa94d, transparent: true, opacity: 0.85 }));
@@ -2305,6 +2329,7 @@
       btns.appendChild(nbtn);
       setInterval(() => { nbtn.style.display = UPS.nitro && pl.piloted ? "" : "none"; }, 300);
 
+      // ---------- Spielstand (Browser-Speicher + Datei-Export/-Import) ----------
       const KEY = "flughafen_inselwelt_save_v1";
       let saveFailed = false, lastSave = 0, storageOk = true;
       const crateData = () => G.crates.map((c) => {
@@ -2313,7 +2338,7 @@
         return { n: c.userData.name, par, vi: par === 1 ? G.vehicles.findIndex((v) => v.g === c.parent) : -1, x: c.position.x, y: c.position.y, z: c.position.z, ry: c.rotation.y };
       });
       const snapshot = () => ({
-        v: 1, t: Date.now(), money: G.money, up: UPS, fuel: G.fuel, health: G.health, strength: G.strength, nitro: G.nitro, zoom: G.zoom, aux: ctx.aux(),
+        v: 1, t: Date.now(), tut: G.tut, money: G.money, up: UPS, fuel: G.fuel, health: G.health, strength: G.strength, nitro: G.nitro, zoom: G.zoom, aux: ctx.aux(),
         jobs: G.jobs.map((j) => ({ slot: j.slot, name: j.name, n: j.n, key: j.zone.key, dist: j.dist, reward: j.reward })), active: G.jobs.indexOf(G.job),
         p: { x: p.x, y: p.y, z: p.z, yaw: p.yaw },
         pl: { x: pl.x, y: pl.y, z: pl.z, yaw: pl.yaw, pitch: pl.pitch, speed: pl.speed, ramp: !!pl.rampClosed, on: !!pl.piloted },
@@ -2336,7 +2361,7 @@
       const applyData = (d) => {
         try {
           if (pl.piloted) ctx.board(); if (G.driving) exitVeh(); G.carried = null;
-          G.money = d.money || 0; for (const k in UPS) UPS[k] = (d.up && d.up[k]) || 0; spot.intensity = UPS.lamp ? 2.4 : 0;
+          G.tut = d.tut == null ? 0 : d.tut; G.tutShown = null; G.money = d.money || 0; for (const k in UPS) UPS[k] = (d.up && d.up[k]) || 0; spot.intensity = UPS.lamp ? 2.4 : 0;
           G.fuel = Math.min(d.fuel == null ? 60 : d.fuel, FMAX()); G.health = d.health || 100; G.strength = d.strength == null ? 100 : d.strength; G.nitro = d.nitro == null ? 100 : d.nitro; G.zoom = d.zoom || 0;
           if (Array.isArray(d.jobs) && d.jobs.length) {
             G.jobs = d.jobs.map((j) => { const kk = String(j.key).split(":").map(Number); return { id: jid++, slot: j.slot, name: j.name, n: j.n, zone: islandDef(kk[0], kk[1]).zone, dist: j.dist, reward: j.reward, have: 0 }; });
@@ -2371,6 +2396,7 @@
       document.addEventListener("visibilitychange", () => { if (document.hidden) save(); });
       window.addEventListener("pagehide", save); window.addEventListener("beforeunload", save);
 
+      // ---------- Spielstand-Menue ----------
       css.textContent += css.textContent.split("}").filter((r) => r.includes("#xBoard")).map((r) => r.replace(/#xBoard/g, "#xSave") + "}").join("");
       const gm = document.createElement("div"); gm.id = "xSave"; document.body.appendChild(gm);
       const enc = (str) => btoa(unescape(encodeURIComponent(str))), dec = (c) => decodeURIComponent(escape(atob(c.trim())));
@@ -2413,6 +2439,155 @@
       const sbtn = document.createElement("button"); sbtn.type = "button"; sbtn.textContent = "💾 Spielstand";
       sbtn.addEventListener("click", (e) => { e.stopPropagation(); if (gm.style.display === "flex") gm.style.display = "none"; else { renderSave(); gm.style.display = "flex"; } });
       btns.appendChild(sbtn);
+
+      // ---------- Nachschub: Auftraege & Fracht ----------
+      const WH = { x: -40, z: 33 };
+      const SP = [];
+      for (const x of [-49.5, -47.9, -46.3, -33.7, -32.1, -30.5]) for (const z of [36.5, 38.9, 41.3, 43.7, 46.1]) SP.push({ x, y: 0.2, z });
+      for (const sx of [-47, -40, -33]) for (const y of [1.375, 2.775]) for (const dx of [-1.2, 1.2]) SP.push({ x: sx + dx, y, z: 48.8 });
+      const inWH = (x, z) => x > -52 && x < -28 && z > 34 && z < 50;
+      const restock = () => {
+        const cnt = {}; defs.forEach((d) => { cnt[d.n] = 0; });
+        for (const c of G.crates) if (c !== G.carried && c.parent === scene && inWH(c.position.x, c.position.z)) cnt[c.userData.name]++;
+        for (const d of defs) {
+          if (cnt[d.n] >= 5) continue;
+          const free = SP.filter((s) => !G.crates.some((c) => c.parent === scene && Math.abs(c.position.x - s.x) < 1.0 && Math.abs(c.position.z - s.z) < 1.0 && Math.abs(c.position.y - (s.y + c.userData.h / 2)) < 1.2));
+          if (!free.length) continue;
+          const sp = free[Math.floor(Math.random() * free.length)];
+          addCrate(d, sp.x, sp.y, sp.z, (Math.random() - 0.5) * 0.4);
+          const m = G.crates[G.crates.length - 1]; m.userData.grow = 0; m.scale.setScalar(0.01);
+        }
+      };
+      const refillJobs = () => {
+        const idx = []; G.jobs.forEach((j, i) => { if (j !== G.job) idx.push(i); });
+        if (!idx.length) return;
+        const i = idx[Math.floor(Math.random() * idx.length)];
+        G.jobs[i] = genJob(G.jobs[i].slot); drawBoard(); setBeams();
+        if (bm.style.display === "flex") renderBoard();
+        say("📋 Neuer Auftrag am Notizen-Bord");
+      };
+      const logistics = (dt) => {
+        G.rsT -= dt; if (G.rsT <= 0) { G.rsT = 5; restock(); }
+        G.jobT -= dt; if (G.jobT <= 0) { G.jobT = 150; refillJobs(); }
+        for (const c of G.crates) if (c.userData.grow !== undefined) { c.userData.grow += dt * 2.5; c.scale.setScalar(Math.min(1, c.userData.grow)); if (c.userData.grow >= 1) delete c.userData.grow; }
+        const e = document.getElementById("xJT"); if (e) { const t = Math.max(0, Math.ceil(G.jobT)); e.textContent = Math.floor(t / 60) + ":" + String(t % 60).padStart(2, "0"); }
+      };
+
+      // ---------- Tutorial ----------
+      const tdist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+      const jz = () => (G.job ? G.job.zone : null);
+      const TUT = [
+        { t: "Willkommen, Frachtpilot! ✈️", x: "In diesem Tutorial lernst du: laufen, Aufträge annehmen, Fracht laden, Transporter fahren, fliegen und liefern. Du kannst es jederzeit beenden und über ❓ Tutorial neu starten.", btn: true },
+        { t: "Bewegen & Umsehen", x: "Laufe mit WASD (iPad: Joystick links), springen mit Leertaste. Umsehen: Maus ziehen bzw. mit dem Finger wischen. Laufe ein paar Schritte!", ok: () => tdist(p, G.tutP0 || p) > 8 },
+        { t: "Das Notizen-Bord", x: "Gehe zum Notizen-Bord am Terminal (türkiser Lichtstrahl) und drücke E, um die Lieferaufträge zu öffnen.", tg: () => BOARD, ok: () => G.boardSeen },
+        { t: "Auftrag annehmen", x: "Tippe bei einem Auftrag auf „Annehmen“. Du siehst Ziel-Insel, Entfernung und Lohn. Neue Aufträge erscheinen automatisch nach.", ok: () => !!G.job },
+        { t: "Ab ins Lagerhaus", x: () => (G.job ? "Dein Auftrag: " + G.job.n + "× " + G.job.name + " → " + G.job.zone.n + ". " : "") + "Schließe das Menü (✕ / Esc) und gehe zum Lagerhaus. Dort liegen die Waren – sie werden automatisch aufgefüllt.", tg: () => WH, ok: () => tdist(p, WH) < 9 },
+        { t: "Fracht heben", x: "Gehe zu einer Kiste (am besten die verlangte Sorte) und drücke F. Beim Tragen sinkt deine Stärke 💪 – schwere Kisten kosten mehr. Ohne Last lädt sie sich wieder auf.", ok: () => !!G.carried },
+        { t: "Zum Transporter", x: "Trage die Kiste zum Transporter in der Garage und drücke F direkt daneben – sie wird auf die Ladefläche gelegt.", tg: () => truck, ok: () => truck.load.length > 0 },
+        { t: "Transporter fahren", x: "Stelle dich neben den Transporter, drücke E zum Einsteigen und fahre zum Flugzeug (Lichtstrahl). WASD lenkt, E steigt wieder aus.", tg: () => pl, ok: () => tdist(truck, pl) < 28 },
+        { t: "Fracht ins Flugzeug", x: "Steige mit E aus, öffne die Ladeklappe mit G, hebe die Kiste vom Transporter (F) und lege sie im Frachtraum ab (F). Lade so viele Kisten ein, wie dein Auftrag verlangt.", tg: () => pl, ok: () => G.crates.some((c) => c.parent === pl.mesh) },
+        { t: "Ladeklappe schließen", x: "Gehe an das Heck des Flugzeugs und drücke G, um die Ladeklappe zu schließen.", ok: () => pl.rampClosed },
+        { t: "Ins Cockpit", x: "Gehe zum Flugzeug und drücke E. Im Cockpit behältst du Leben ❤️, Treibstoff ⛽ und die Minimap im Blick.", tg: () => pl, ok: () => pl.piloted },
+        { t: "Abheben!", x: "W gibt Schub. Rolle über die Landebahn und steige mit Leertaste (iPad: ▲ Hoch). Sinken mit C bzw. ▼ Runter. Mit dem Nitro-Upgrade gibt N zusätzlichen Schub.", ok: () => pl.piloted && pl.y > 8 },
+        { t: "Zur Zielinsel", x: "Fliege zur Zielinsel (gelber Marker auf der Minimap) und lande sanft auf der Landebahn. Inseln haben Tankstellen – stehe still auf der Bahn, dann tankt dein Flugzeug auf.", tg: jz, ok: () => !!G.job && pl.y < 0.4 && Math.abs(pl.speed) < 3 && tdist(pl, G.job.zone) < 70 },
+        { t: "Fracht abliefern", x: "Steige aus (E), öffne die Klappe (G), trage die Kisten in die gelbe Lieferzone bei der Warenannahme und lege sie dort ab (F). Dann gibt es den Lohn.", tg: jz, ok: () => G.money > G.tutM0 },
+        { t: "Geschafft! 🎉", x: "Dein erster Auftrag ist erledigt. Gib das Geld in der Upgrade-Garage aus (Tank, Nitro, Triebwerke …). Dein Fortschritt wird automatisch gespeichert (💾).", btn: true }
+      ];
+      css.textContent += "#xTut{position:fixed;top:48px;left:50%;transform:translateX(-50%);z-index:14;width:min(430px,60vw);background:rgba(15,23,42,.93);border:1px solid #22d3ee;border-radius:14px;padding:10px 12px;color:#f1f5f9;font:600 13px Inter,system-ui,sans-serif;display:none}" +
+        "#xTut .th{display:flex;align-items:center;gap:8px;font-size:11px;color:#67e8f9}#xTut .bar{flex:1;height:5px;border-radius:4px;background:rgba(255,255,255,.15);overflow:hidden}#xTut .bar i{display:block;height:100%;background:#22d3ee}" +
+        "#xTut .tt{display:block;font-size:15px;margin:4px 0 3px}#xTut .tx{line-height:1.35}#xTut .tg{color:#fde047;margin-top:4px}" +
+        "#xTut .tbn{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}#xTut button{padding:6px 10px;border-radius:9px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.1);color:#fff;font-weight:700;touch-action:manipulation}" +
+        "@media (max-width:760px){#xTut{top:auto;bottom:200px;width:92vw}}";
+      const tutEl = document.createElement("div"); tutEl.id = "xTut"; document.body.appendChild(tutEl);
+      const tutBeam = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 60, 8, 1, true), new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide }));
+      tutBeam.visible = false; scene.add(tutBeam);
+      const nextTut = (auto) => {
+        const done = TUT[G.tut]; G.tut++; G.tutShown = null;
+        if (G.tut >= TUT.length) { G.tut = -1; say("🎓 Tutorial abgeschlossen!"); } else if (auto && done) say("✅ " + done.t + " geschafft!");
+        save();
+      };
+      ["touchstart", "mousedown", "pointerdown"].forEach((ev) => tutEl.addEventListener(ev, (e) => e.stopPropagation()));
+      tutEl.addEventListener("click", (e) => {
+        const b = e.target.closest("button"); if (!b) return; e.stopPropagation();
+        if (b.dataset.a === "n" || b.dataset.a === "s") nextTut(false);
+        else if (b.dataset.a === "e") { G.tut = -1; G.tutShown = null; save(); }
+      });
+      const tutUpdate = () => {
+        if (G.tut < 0 || G.tut >= TUT.length) { tutEl.style.display = "none"; tutBeam.visible = false; G.tutT = null; return; }
+        const st = TUT[G.tut], txt = typeof st.x === "function" ? st.x() : st.x;
+        if (G.tutShown !== G.tut) {
+          G.tutShown = G.tut; G.tutP0 = { x: p.x, z: p.z }; G.tutTxt = null;
+          tutEl.innerHTML = "<div class='th'><span>Tutorial " + (G.tut + 1) + "/" + TUT.length + "</span><div class='bar'><i style='width:" + Math.round(G.tut / TUT.length * 100) + "%'></i></div></div><b class='tt'></b><div class='tx'></div><div class='tg'></div><div class='tbn'>" +
+            (st.btn ? "<button data-a='n'>Weiter ▶</button>" : "<button data-a='s'>Schritt überspringen</button>") + "<button data-a='e'>Tutorial beenden</button></div>";
+          tutEl.querySelector(".tt").textContent = st.t; tutEl.style.display = "block";
+        }
+        if (G.tutTxt !== txt) { G.tutTxt = txt; tutEl.querySelector(".tx").textContent = txt; }
+        const tg = st.tg ? st.tg() : null; G.tutT = tg; const tgEl = tutEl.querySelector(".tg");
+        if (tg) { const d = tdist(tg, pl.piloted ? pl : p); tgEl.textContent = "📍 Ziel: " + fmtD(d); tutBeam.position.set(tg.x, 30, tg.z); tutBeam.visible = d > 6; }
+        else { tgEl.textContent = ""; tutBeam.visible = false; }
+        if (st.ok && st.ok()) nextTut(true);
+      };
+      const hbtn = document.createElement("button"); hbtn.type = "button"; hbtn.textContent = "❓ Tutorial";
+      hbtn.addEventListener("click", (e) => { e.stopPropagation(); G.tut = 0; G.tutShown = null; G.tutM0 = G.money; say("🎓 Tutorial gestartet"); });
+      btns.appendChild(hbtn);
+
+      // ---------- Wunsch-Feld: Was wuenschst du dir fuers naechste Update? ----------
+      const WKEY = "flughafen_inselwelt_wishes_v1";
+      let wishes = [], lastWish = 0;
+      try { const a = JSON.parse(localStorage.getItem(WKEY) || "[]"); if (Array.isArray(a)) wishes = a; } catch (e) {}
+      const saveW = () => { try { localStorage.setItem(WKEY, JSON.stringify(wishes.slice(-200))); return true; } catch (e) { return false; } };
+      const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+      css.textContent += "#xWish{position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:13;display:flex;gap:6px;align-items:center;width:min(340px,44vw);background:rgba(15,23,42,.82);border:1px solid rgba(255,255,255,.22);border-radius:12px;padding:4px 6px}" +
+        "#xWish input{flex:1;min-width:0;background:transparent;border:0;outline:0;color:#f1f5f9;font:600 12px Inter,system-ui,sans-serif}#xWish input::placeholder{color:#94a3b8}" +
+        "#xWish button{padding:4px 8px;border-radius:8px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.1);color:#fff;font:700 11px Inter,system-ui,sans-serif;touch-action:manipulation;white-space:nowrap}" +
+        "@media (max-width:760px){#xWish{width:min(250px,44vw)}}" +
+        css.textContent.split("}").filter((r) => r.includes("#xBoard")).map((r) => r.replace(/#xBoard/g, "#xWL") + "}").join("");
+      const wb = document.createElement("div"); wb.id = "xWish";
+      wb.innerHTML = "<input type='text' maxlength='200' placeholder='💡 Dein Wunsch fürs nächste Update …' autocomplete='off' enterkeyhint='send'><button data-a='s'>Senden</button><button data-a='l' title='Meine Wünsche'>📋<span class='c'></span></button>";
+      document.body.appendChild(wb);
+      const wi = wb.querySelector("input"), wc = wb.querySelector(".c");
+      const updW = () => { wc.textContent = wishes.length ? " " + wishes.length : ""; };
+      updW();
+      const sendWish = () => {
+        const t = wi.value.replace(/\s+/g, " ").trim();
+        if (t.length < 3) { say("💡 Bitte schreibe etwas mehr (mindestens 3 Zeichen)"); return; }
+        if (Date.now() - lastWish < 4000) { say("⏳ Bitte kurz warten …"); return; }
+        lastWish = Date.now(); wishes.push({ t: t.slice(0, 200), at: Date.now() });
+        const ok = saveW(); wi.value = ""; wi.blur(); updW();
+        if (WISH_URL) { try { fetch(WISH_URL, { method: "POST", mode: "no-cors", body: new URLSearchParams({ wish: t, time: new Date().toISOString() }) }); } catch (e) {} }
+        say(ok ? "💡 Danke! Dein Wunsch wurde gespeichert" + (WISH_URL ? " und gesendet" : "") : "⚠️ Wunsch konnte nicht gespeichert werden");
+      };
+      ["keydown", "keyup", "keypress"].forEach((ev) => wi.addEventListener(ev, (e) => {
+        e.stopPropagation();
+        if (ev === "keydown") { if (e.key === "Enter") sendWish(); else if (e.key === "Escape") wi.blur(); }
+      }));
+      ["touchstart", "touchmove", "touchend", "mousedown", "mouseup", "pointerdown", "pointerup", "wheel"].forEach((ev) => wb.addEventListener(ev, (e) => e.stopPropagation()));
+      const wl = document.createElement("div"); wl.id = "xWL"; document.body.appendChild(wl);
+      const renderWL = () => {
+        wl.innerHTML = "<div class='xp'><div class='xh'><b>💡 Meine Update-Wünsche (" + wishes.length + ")</b><button data-a='x'>✕</button></div>" +
+          (wishes.length ? wishes.slice().reverse().map((w, i) => "<div class='xr'><div>" + esc(w.t) + "<br><small>" + new Date(w.at).toLocaleString() + "</small></div><button data-a='d' data-i='" + (wishes.length - 1 - i) + "'>✕</button></div>").join("") : "<div class='xr'>Noch keine Wünsche – schreibe oben ins Textfeld!</div>") +
+          "<div class='xr'><div><button data-a='c'>Alle kopieren</button> <button data-a='e'>Als .txt exportieren</button> <button data-a='r'>Alle löschen</button></div></div>" +
+          "<div class='xs'>" + (WISH_URL ? "Deine Wünsche werden zusätzlich an den Entwickler gesendet." : "Wünsche werden nur auf diesem Gerät gespeichert. Exportiere sie, um sie an den Entwickler zu schicken.") + "</div></div>";
+      };
+      const wishText = () => wishes.map((w, i) => (i + 1) + ". " + w.t + "  (" + new Date(w.at).toLocaleString() + ")").join("\n");
+      wb.addEventListener("click", (e) => {
+        e.stopPropagation(); const b = e.target.closest("button"); if (!b) return;
+        if (b.dataset.a === "s") sendWish(); else if (b.dataset.a === "l") { renderWL(); wl.style.display = "flex"; }
+      });
+      wl.addEventListener("click", (e) => {
+        const b = e.target.closest("button");
+        if (!b) { if (e.target === wl) wl.style.display = "none"; return; }
+        const a = b.dataset.a;
+        if (a === "x") { wl.style.display = "none"; return; }
+        if (a === "d") { wishes.splice(+b.dataset.i, 1); saveW(); updW(); }
+        else if (a === "c") { const t = wishText(); (navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(t).then(() => say("📋 Wünsche kopiert")) : Promise.reject()).catch(() => prompt("Wünsche (komplett kopieren):", t)); }
+        else if (a === "e") {
+          const l = document.createElement("a"); l.href = URL.createObjectURL(new Blob([wishText()], { type: "text/plain" })); l.download = "update-wuensche.txt"; document.body.appendChild(l); l.click();
+          setTimeout(() => { URL.revokeObjectURL(l.href); l.remove(); }, 1500);
+        } else if (a === "r") { if (confirm("Alle Wünsche löschen?")) { wishes = []; saveW(); updW(); } }
+        renderWL();
+      });
+      document.addEventListener("keydown", (e) => { if (e.key === "Escape") wl.style.display = "none"; });
 
       const api = {
         up: UPS,
@@ -2492,11 +2667,14 @@
           }
         },
         update(dt, now) {
-          if (!G.boot) applySave();
+          if (!G.boot) { applySave(); G.tutM0 = G.money; }
+          logistics(dt);
+          tutUpdate();
           G.sv += dt; if (G.sv > 4) { G.sv = 0; save(); }
           checkJob();
           G.lt += dt; if (G.lt > 0.25) { G.lt = 0; refreshIslands(pl.piloted ? pl.x : p.x, pl.piloted ? pl.z : p.z, false); }
           if (pl.y < 0.4 && (!pl.piloted || Math.abs(pl.speed) < 1.5) && G.fuel < FMAX()) for (const d of G.rw) if (Math.abs(pl.x - d.x) < 48 && Math.abs(pl.z - d.z) < 9) { G.fuel = Math.min(FMAX(), G.fuel + 7 * dt); if (G.msgT <= 0) say("⛽ Inseltankstelle: " + d.n); break; }
+          // Stärke: sinkt beim Tragen, kehrt zurück wenn nichts gehoben wird
           if (G.carried) {
             G.strength -= G.carried.userData.w * 9 * dt;
             if (G.strength <= 0) { G.strength = 0; drop(); say("Keine Kraft mehr – Ware fallen gelassen!"); }
@@ -2506,6 +2684,7 @@
             G.carried.position.set(p.x + Math.sin(p.yaw) * 1.1, p.y + (fp ? 0.85 : 1.1), p.z + Math.cos(p.yaw) * 1.1); G.carried.rotation.set(0, p.yaw, 0);
             if (pl.piloted) drop();
           }
+          // Treibstoff, Tanken, Schlauch
           if (pl.piloted) G.fuel = Math.max(0, G.fuel - (0.12 + Math.abs(pl.speed) * 0.012) * (1 - 0.15 * UPS.eco) * (G.boosting ? 2.5 : 1) * dt);
           if (!G.boosting) G.nitro = Math.min(100, G.nitro + 7 * dt);
           flames.forEach((fl) => { fl.visible = G.boosting; if (G.boosting) fl.scale.set(0.85 + Math.random() * 0.3, 0.8 + Math.random() * 0.6, 0.85 + Math.random() * 0.3); });
@@ -2519,10 +2698,12 @@
           } else hose.visible = false;
           if (pl.piloted && G.fuel > 0 && G.fuel < 15 && G.msgT <= 0) say("⚠️ Treibstoff fast leer!");
           if (pl.piloted && G.fuel <= 0 && G.msgT <= 0) say("⛽ Tank leer – Tankwagen holen!");
+          // Ladeklappe animieren
           const tgt = pl.rampClosed ? 1 : 0; G.ramp += (tgt - G.ramp) * Math.min(1, dt * 2.2);
           const A = airport, phi = A.rampSlope + G.ramp * (-Math.PI / 2 - A.rampSlope), L = A.rampLength * (1 - 0.35 * G.ramp);
           A.rampDeck.scale.x = 1 - 0.35 * G.ramp; A.rampDeck.rotation.z = phi;
           A.rampDeck.position.set(-6.45 - Math.cos(phi) * L / 2, A.cargoFloorLocalY - Math.sin(phi) * L / 2, 0); A.upperHatch.visible = G.ramp < 0.5;
+          // Leben: harte Landung / Sturz, langsame Erholung
           if (pl.piloted) {
             if (pl.y > 0.6) { G.wasAir = true; G.planePV = pl.vy; }
             else if (G.wasAir && pl.y <= 0.17) { G.wasAir = false; const hit = (-G.planePV - 9) * (1 - 0.25 * UPS.gear); if (hit > 0) { G.health -= hit * 10; G.calm = 0; say("Harte Landung! -" + Math.round(hit * 10) + " Leben"); } }
@@ -2530,6 +2711,7 @@
           if (!p.grounded && !G.driving) G.prevVy = p.vy; else { if (G.prevVy < -15) { G.health -= (-G.prevVy - 15) * 4; G.calm = 0; } G.prevVy = 0; }
           G.calm += dt; if (G.calm > 6 && G.health > 0) G.health = Math.min(100, G.health + 2 * dt);
           if (G.health <= 0) { say("Bewusstlos – Respawn am Startpunkt"); ctx.respawn(); }
+          // Hinweise
           if (G.msgT > 0) G.msgT -= dt;
           let hint = "";
           if (G.msgT > 0) hint = G.msg;
@@ -2564,6 +2746,11 @@
               const zz = G.job.zone; let mx = X(zz.x), mz = Z(zz.z);
               if (mx < 14 || mx > 326 || mz < 14 || mz > 326) { const dx = mx - 170, dz = mz - 170, m = Math.max(Math.abs(dx), Math.abs(dz)) / 150; mx = 170 + dx / m; mz = 170 + dz / m; }
               mg.save(); mg.translate(mx, mz); mg.rotate(Math.PI / 4); mg.fillStyle = "#fde047"; mg.strokeStyle = "#000"; mg.lineWidth = 2; mg.fillRect(-8, -8, 16, 16); mg.strokeRect(-8, -8, 16, 16); mg.restore();
+            }
+            if (G.tutT) {
+              let tx = X(G.tutT.x), tz = Z(G.tutT.z);
+              if (tx < 14 || tx > 326 || tz < 14 || tz > 326) { const dx = tx - 170, dz = tz - 170, m = Math.max(Math.abs(dx), Math.abs(dz)) / 150; tx = 170 + dx / m; tz = 170 + dz / m; }
+              mg.beginPath(); mg.arc(tx, tz, 9, 0, 7); mg.fillStyle = "#22d3ee"; mg.fill(); mg.strokeStyle = "#000"; mg.lineWidth = 2; mg.stroke();
             }
             mg.fillStyle = "#fbbf24"; mg.fillRect(X(pl.x) - 4, Z(pl.z) - 4, 8, 8);
             mg.save(); mg.translate(X(p.x), Z(p.z)); const hx = pl.piloted ? Math.cos(pl.yaw) : Math.sin(p.yaw), hz = pl.piloted ? -Math.sin(pl.yaw) : Math.cos(p.yaw);
@@ -2624,6 +2811,7 @@
         1000
       );
 
+      // Licht-Setup für den 5-Minuten-Tag-/Nacht-Zyklus
       const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x3b5e2b, 0.85);
       scene.add(hemiLight);
 
@@ -2645,6 +2833,7 @@
       moonLight.position.set(-22, 26, -18);
       scene.add(moonLight);
 
+      // Grüner Low-Poly-Inselboden + Ozean rund um die Insel
       const worldSize = 180;
       const groundDepth = 6.5;
       const ground = createLowPolyGround(THREE, worldSize, groundDepth);
@@ -2654,10 +2843,12 @@
       scene.add(ocean.group);
       ocean.group.children.forEach((c) => { if (c !== ocean.waterMesh) c.visible = false; });
 
+      // Vergrößerter Low-Poly-Flughafen, Frachtlandebahn & begehbares Frachtflugzeug
       const airport = createLowPolyAirport(THREE, 0);
       scene.add(airport.group);
       scene.add(airport.flyablePlane);
 
+      // Charakter (sichtbar in Third-Person, unsichtbar in First-Person)
       const playerRig = createExplorerCharacter(THREE);
       scene.add(playerRig.root);
 
@@ -2672,6 +2863,7 @@
         radius: 0.36
       };
 
+      // Zustand für das fliegbare Frachtflugzeug
       const planeState = {
         mesh: airport.flyablePlane,
         x: airport.flyablePlane.position.x,
@@ -2706,8 +2898,11 @@
         maxPitch: 1.25
       };
 
+      // =========================================================================
+      // EINSTELLUNGSMENÜ, TASTENBELEGUNG & STEUERUNG
+      // =========================================================================
       const settings = {
-        cameraMode: "fp",
+        cameraMode: "fp", // "fp" = First-Person (Standard), "tp" = Third-Person
         fov: 68,
         sensitivity: 1.0,
         timePreset: "cycle",
@@ -2866,6 +3061,7 @@
         sunLight.castShadow = settings.shadows;
       });
 
+      // iPad-Touch-Steuerung + Tastatursteuerung
       const joyZone = document.getElementById("joystickZone");
       const joyKnob = document.getElementById("joystickKnob");
       const btnBoardPlane = document.getElementById("btnBoardPlane");
@@ -2914,7 +3110,7 @@
         if (actionName === "left" && (e.code === "KeyA" || e.code === "ArrowLeft" || k === "a" || e.key === "ArrowLeft")) return true;
         if (actionName === "right" && (e.code === "KeyD" || e.code === "ArrowRight" || k === "d" || e.key === "ArrowRight")) return true;
         if (actionName === "sprint" && (e.code === "ShiftLeft" || e.code === "ShiftRight" || e.key === "Shift")) return true;
-        if (actionName === "jump" && (e.code === "Space" || e.key === " " || e.key === "Spacebar")) return true;
+        if (actionName === "jump" && (e.code === "Space" || e.key === " " || e.code === "Spacebar")) return true;
         if (actionName === "descend" && (e.code === "KeyC" || k === "c")) return true;
         if (actionName === "board" && (e.code === "KeyE" || k === "e")) return true;
         if (actionName === "grab" && (e.code === "KeyF" || k === "f")) return true;
@@ -2984,6 +3180,7 @@
             sprintHint.textContent = "Joystick nach vorne = Vollgas zum Abheben";
           }
         } else {
+          // Aussteigen in den Frachtraum des Frachtflugzeugs!
           planeState.piloted = false;
           planeState.speed = 0;
           planeState.vy = 0;
@@ -2994,6 +3191,7 @@
           planeState.mesh.position.set(planeState.x, planeState.y, planeState.z);
           planeState.mesh.rotation.set(0, planeState.yaw, 0);
 
+          // Spieler direkt hinter den Pilotensitzen im Frachtraum absetzen
           const cabinOffset = new THREE.Vector3(3.2, 0, 0).applyAxisAngle(
             new THREE.Vector3(0, 1, 0),
             planeState.yaw
@@ -3200,6 +3398,7 @@
       canvas.addEventListener("touchend", onCanvasTouchEnd, { passive: false });
       canvas.addEventListener("touchcancel", onCanvasTouchEnd, { passive: false });
 
+      // Maus-Umschauen auf dem Desktop (Ziehen zum Drehen, kurzer Klick zum Springen)
       let mouseDragging = false;
       let mouseMoved = false;
       let lastMouseX = 0;
@@ -3243,6 +3442,7 @@
         renderer.setSize(window.innerWidth, window.innerHeight, false);
       });
 
+      // 5-Minuten-Tag-/Nacht-Zyklus (300 Sekunden pro vollem Zyklus)
       const CYCLE_DURATION_SEC = 300;
       let cycleElapsed = 45;
       const tmpSkyColor = new THREE.Color();
@@ -3290,6 +3490,7 @@
         hemiLight.intensity = 0.28 + dayFactor * 0.62;
       }
 
+      // Berechnet begehbare Höhe & Hitboxen inkl. begehbarem Innenraum des Frachtflugzeugs!
       function resolveCargoPlaneInteriorAndExterior(pos, radius) {
         const dx = pos.x - planeState.x;
         const dz = pos.z - planeState.z;
@@ -3300,16 +3501,19 @@
 
         const floorH = planeState.y + airport.cargoFloorLocalY;
 
+        // 1. Auf der Heckrampe (x von -10.3 bis -6.4, z innerhalb +-1.45)
         if (!planeState.rampClosed && lx >= -10.3 && lx <= -6.4 && Math.abs(lz) <= 1.48) {
           const t = Math.max(0, Math.min(1, (lx - (-10.3)) / 3.9));
           return { onPlane: true, floorY: planeState.y + t * airport.cargoFloorLocalY };
         }
 
+        // 2. Im begehbaren Frachtraum & Cockpit (x von -6.4 bis +6.35)
         if (lx > -6.4 && lx <= 6.35 && Math.abs(lz) <= 1.55) {
           let clampedLx = Math.min(6.15, lx);
           if (planeState.rampClosed) clampedLx = Math.max(-6.1, clampedLx);
           let clampedLz = Math.max(-1.38, Math.min(1.38, lz));
 
+          // Frachtkisten-Reihen links und rechts im Frachtraum nicht durchlaufen
           if (clampedLx >= -4.8 && clampedLx <= 0.3) {
             clampedLz = Math.max(-0.72, Math.min(0.72, clampedLz));
           }
@@ -3321,6 +3525,7 @@
           return { onPlane: true, floorY: floorH };
         }
 
+        // 3. Außen-Hitboxen des Frachtflugzeugs (Rumpfseiten, Nase, Tragflächen), wenn man draußen ist
         const exteriorParts = [
           ...(planeState.rampClosed ? [{ cx: -6.9, cz: 0, halfW: 0.7, halfD: 2.0 }] : []),
           { cx: 0.4, cz: 0, halfW: 6.8, halfD: 1.92 },
@@ -3366,10 +3571,12 @@
 
         updateDayNightCycle(dt);
 
+        // Sanfte Ozean-Wellenbewegung rund um die Insel
         ocean.waterMesh.position.y = ocean.baseLevel + Math.sin(now * 0.0014) * 0.07;
         ocean.group.scale.set(2.6, 1, 2.6);
         ocean.group.position.set(planeState.piloted ? planeState.x : player.x, 0, planeState.piloted ? planeState.z : player.z);
 
+        // Kombinierte Eingabe aus iPad-Joystick und anpassbarer Tastatur
         let keyX = 0;
         let keyY = 0;
         const isActionActive = (actionName, fallbackCodes = [], fallbackKeys = []) => {
@@ -3399,6 +3606,9 @@
         const inputMag = touchState.moveMagnitude > 0.01 ? touchState.moveMagnitude : Math.min(1, keyLen);
 
         if (planeState.piloted) {
+          // =====================================================================
+          // FRACHTFLUGZEUG-STEUERUNG (COCKPIT FIRST-PERSON ODER THIRD-PERSON)
+          // =====================================================================
           const throttleInput = -inputZ;
           const turnInput = -inputX;
           const climbInput =
@@ -3457,6 +3667,7 @@
           player.z = planeState.z;
 
           if (settings.cameraMode === "fp") {
+            // First-Person direkt auf dem Pilotensitz im Cockpit!
             const seatLocal = new THREE.Vector3(5.2, airport.cargoFloorLocalY + 1.25, -0.72);
             seatLocal.applyEuler(planeState.mesh.rotation);
             camera.position.set(
@@ -3491,6 +3702,8 @@
         } else if (ext.driving) {
           ext.driveUpdate(dt, -inputZ, inputX, camera);
         } else {
+          // ZU FUSS UNTERWEGS (FIRST-PERSON EGO ODER THIRD-PERSON)
+          // =====================================================================
           const forwardX = -Math.sin(camOrbit.yaw);
           const forwardZ = -Math.cos(camOrbit.yaw);
           const rightX = Math.cos(camOrbit.yaw);
@@ -3527,8 +3740,11 @@
             player.walkCycle = 0;
           }
 
-          ext.clampIsland(player);
+          // Inselgrenzen (Wasser um die Insel verhindert ins Leere fallen)
+          const limit = worldSize * 0.5 - 0.8;
+ext.clampIsland(player);
 
+          // Hitboxen der Steine auf dem Boden auflösen
           for (const stone of ground.stoneColliders) {
             const dx = player.x - stone.x;
             const dz = player.z - stone.z;
@@ -3545,10 +3761,13 @@
             }
           }
 
+          // Hitboxen des Flughafens auflösen
           airport.resolveAirportCollisions(player, player.radius);
 
+          // Begehbaren Frachtraum + Außen-Hitboxen des Frachtflugzeugs prüfen
           const planeCheck = resolveCargoPlaneInteriorAndExterior(player, player.radius);
 
+          // Einsteigen-Button einblenden, sobald man im Flugzeug oder nahe der Rampe ist
           const distToPlane = Math.hypot(player.x - planeState.x, player.z - planeState.z);
           if (planeCheck.onPlane || distToPlane <= 12.5) {
             btnBoardPlane.style.display = "block";
@@ -3557,8 +3776,9 @@
             btnBoardPlane.style.display = "none";
           }
 
-          ext.clampIsland(player);
+ext.clampIsland(player);
 
+          // Begehbare Bodenhöhe (Insel, Terminal, Frachtlandebahn oder Frachtraum/Rampe)
           const groundYAtPos = planeCheck.onPlane
             ? planeCheck.floorY
             : Math.max(airport.getWalkableGroundY(player.x, player.z), ext.groundY(player.x, player.z));
@@ -3591,6 +3811,7 @@
           playerRig.rightArm.rotation.x = player.grounded ? swing * 0.72 : -0.45;
 
           if (settings.cameraMode === "fp") {
+            // First-Person Ego-Perspektive auf Augenhöhe (1.64m)
             const eyeY = player.y + 1.64 + bob * 0.65;
             camera.position.set(player.x, eyeY, player.z);
 
@@ -3603,6 +3824,7 @@
               player.z + lookDirZ * 15
             );
           } else {
+            // Third-Person Verfolgerkamera
             const horizDist = Math.cos(camOrbit.pitch) * camOrbit.distance;
             const vertDist = Math.sin(camOrbit.pitch) * camOrbit.distance;
             const targetX = player.x + Math.sin(camOrbit.yaw) * horizDist;
@@ -3614,12 +3836,14 @@
           }
         }
 
+        // Sanftes Wiegen der Grasbüschel im Wind
         const windTime = now * 0.002;
         for (const tuft of ground.grassTufts) {
           tuft.group.rotation.z = Math.sin(windTime + tuft.phase) * tuft.amp;
           tuft.group.rotation.x = Math.cos(windTime * 0.8 + tuft.phase) * tuft.amp * 0.7;
         }
 
+        // Schatten-Kamera dem Spieler folgen lassen
         sunLight.target.position.set(player.x, player.y, player.z);
         sunLight.target.updateMatrixWorld();
         sunLight.position.set(
